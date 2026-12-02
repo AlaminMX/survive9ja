@@ -12,6 +12,7 @@ import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
   Link,
+  matchPath,
   NavLink,
   Route,
   Routes,
@@ -211,6 +212,7 @@ function Shell() {
       navigate("/auth", { replace: true, state: { confirmationFailed: true } });
   }, [callbackPending, loading, navigate, profile?.completed_at, session]);
   const location = useLocation();
+  const isMessagesPage = Boolean(matchPath("/messages/*", location.pathname));
   const [theme, setTheme] = useState(
     () => localStorage.getItem("survive-theme") || "system",
   );
@@ -372,36 +374,40 @@ function Shell() {
           />
         </Routes>
       </main>
-      <Link
-        className="compose-fab"
-        aria-label="Drop a gist"
-        title="Drop a gist"
-        to={location.pathname === "/new" ? location.pathname + location.search : "/new"}
-        onClick={(event) => {
-          if (location.pathname !== "/new" || !document.getElementById("gist-body")) return;
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          document.getElementById("gist-body")?.focus();
-        }}
-      >
-        <MessageCirclePlus size={29} aria-hidden="true" />
-      </Link>
-      <nav className="bottom-nav" aria-label="Mobile navigation">
-        <NavLink to="/" end>
-          <House />
-          Home
-        </NavLink>
-        <NavLink to="/search"><Search /> Search</NavLink>
-        <MessagesLink unread={unreadMessages} mobile />
-        <NavLink to="/diaries">
-          <BookOpen />
-          Diaries
-        </NavLink>
-        <NavLink to={profilePath}>
-          <UserRound />
-          Profile
-        </NavLink>
-      </nav>
+      {!isMessagesPage && (
+        <>
+          <Link
+            className="compose-fab"
+            aria-label="Drop a gist"
+            title="Drop a gist"
+            to={location.pathname === "/new" ? location.pathname + location.search : "/new"}
+            onClick={(event) => {
+              if (location.pathname !== "/new" || !document.getElementById("gist-body")) return;
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              document.getElementById("gist-body")?.focus();
+            }}
+          >
+            <MessageCirclePlus size={29} aria-hidden="true" />
+          </Link>
+          <nav className="bottom-nav" aria-label="Mobile navigation">
+            <NavLink to="/" end>
+              <House />
+              Home
+            </NavLink>
+            <NavLink to="/search"><Search /> Search</NavLink>
+            <MessagesLink unread={unreadMessages} mobile />
+            <NavLink to="/diaries">
+              <BookOpen />
+              Diaries
+            </NavLink>
+            <NavLink to={profilePath}>
+              <UserRound />
+              Profile
+            </NavLink>
+          </nav>
+        </>
+      )}
     </>
   );
 }
