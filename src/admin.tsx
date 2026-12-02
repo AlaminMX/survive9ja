@@ -154,6 +154,21 @@ function Accounts({ token }: { token: string }) {
     }
   }
 
+  async function recordCertificatePayment(row: AccountRow) {
+    if (busy || !window.confirm(`Record the ₦350 certificate payment for @${row.username}?`)) return;
+    setBusy(true);
+    setError("");
+    setInfo("");
+    try {
+      const recorded = await rpc<boolean>("admin_record_profile_certificate_payment", { p_target: row.id });
+      setInfo(recorded ? "Certificate payment recorded." : "Certificate payment was already recorded.");
+    } catch (reason) {
+      setError(message(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const [deleteError, setDeleteError] = useState("");
   async function remove(form: HTMLFormElement) {
     if (busy || !target) return;
@@ -246,6 +261,11 @@ function Accounts({ token }: { token: string }) {
                     {(row.moderator || (row.verified && row.onboarded)) && (
                       <button className="button secondary" disabled={busy} onClick={() => void updateRole(row)}>
                         {row.moderator ? "Remove moderator" : "Make moderator"}
+                      </button>
+                    )}
+                    {row.verified && row.onboarded && (
+                      <button className="button secondary" disabled={busy} onClick={() => void recordCertificatePayment(row)}>
+                        Record certificate payment
                       </button>
                     )}
                     <button className="button secondary admin-danger" disabled={busy} onClick={(event) => {

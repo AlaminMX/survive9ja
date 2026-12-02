@@ -1,0 +1,196 @@
+.narrow.profile-certificate-page {
+  width: min(1080px, calc(100% - 38px));
+}
+
+.printable-certificate.profile-certificate {
+  border: 0;
+  padding: 0;
+}
+
+.profile-certificate-paper {
+  --gold: #dfb445;
+  --green: #073819;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  overflow: hidden;
+  padding: 0 6% 4%;
+  background:
+    linear-gradient(143deg, #087137 0 4%, #fffdf0 4.3% 6%, #094d2a 6.4% 10%, transparent 10.6%),
+    linear-gradient(323deg, #087137 0 4%, #fffdf0 4.3% 6%, #094d2a 6.4% 10%, transparent 10.6%),
+    radial-gradient(ellipse at center, #fffdf5 32%, #f6eccd);
+  border: 7px double #a87a17;
+  color: #142314;
+  font: 1rem Georgia, "Times New Roman", serif;
+}
+
+.profile-certificate-paper p,
+.profile-certificate-paper h2 {
+  margin: 0;
+  color: inherit;
+}
+
+.profile-certificate-masthead {
+  display: grid;
+  grid-template-columns: 1fr 15% 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 2%;
+  font-size: 1.7cqw;
+  padding-bottom: 0.5cqw;
+}
+
+.profile-certificate-masthead img {
+  width: 73%;
+  margin-top: 0.35cqw;
+}
+
+.profile-certificate-masthead em,
+.profile-certificate-masthead strong {
+  display: block;
+}
+
+.profile-certificate-brand {
+  font: 900 4.3cqw/1 "DM Sans Variable", sans-serif;
+  letter-spacing: -0.07em;
+  color: var(--green);
+}
+
+.profile-certificate-brand span { color: #278b39; }
+
+.profile-certificate-commission strong {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.profile-certificate-title,
+.profile-certificate-banner {
+  border: 5px double var(--gold);
+  background: radial-gradient(ellipse at center, #14582a, #062c15);
+  color: #ffdc76;
+  text-transform: uppercase;
+  box-shadow: 0 1px 4px #482f1e80;
+}
+
+.profile-certificate-title {
+  width: 84%;
+  margin: 0 auto;
+  padding: 0.9cqw 1cqw;
+  border-radius: 12% / 32%;
+  line-height: 0.95;
+}
+
+.profile-certificate-title span {
+  display: block;
+  color: #fffdf4;
+  font-size: 3cqw;
+  font-weight: bold;
+  letter-spacing: 0.15em;
+}
+
+.profile-certificate-title strong {
+  font-size: 11.5cqw;
+  letter-spacing: 0.025em;
+  text-shadow: 1px 2px #4a3008;
+}
+
+.profile-certificate-paper .profile-certificate-intro {
+  padding: 0.45cqw 0;
+  font-size: 2.55cqw;
+  font-weight: bold;
+  font-style: italic;
+  line-height: 1.1;
+}
+
+.profile-certificate-paper h2 {
+  width: 83%;
+  margin: auto;
+  border-bottom: 1px solid #b18a32;
+  color: var(--green);
+  font: bold italic 7cqw/1.05 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.profile-certificate-paper .profile-certificate-copy {
+  max-width: 96%;
+  margin: 1cqw auto;
+  font-size: 2cqw;
+  line-height: 1.18;
+}
+
+.profile-certificate-paper .profile-certificate-banner {
+  width: fit-content;
+  max-width: 92%;
+  margin: 1cqw auto;
+  border-radius: 2em;
+  padding: 0.45cqw 2cqw;
+  color: #ffdc76;
+  font-size: 2.6cqw;
+  font-weight: bold;
+}
+
+.profile-certificate-footer {
+  display: grid;
+  grid-template-columns: 14% 1fr 21%;
+  align-items: center;
+  gap: 1%;
+  font-size: 2.1cqw;
+  font-style: italic;
+  line-height: 1.2;
+}
+
+.profile-certificate-footer strong {
+  color: var(--green);
+  font-size: 4.25cqw;
+}
+
+.profile-certificate-seal {
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  border: 5px double var(--gold);
+  background: radial-gradient(#176732, #063219 74%);
+  color: #ffdc76;
+  font: bold 2.1cqw/1 Georgia, serif;
+  text-transform: uppercase;
+}
+
+.profile-certificate-signature {
+  color: var(--green);
+  transform: rotate(-7deg);
+}
+
+.profile-certificate-signature em {
+  display: block;
+  border-bottom: 1px solid currentColor;
+  font-family: cursive;
+}
+
+.profile-certificate-signature small { font-size: 1.25cqw; }
+.profile-certificate > button { margin-top: 18px; }
+
+@media (max-width: 540px) {
+  .profile-certificate-paper,
+  .profile-certificate-title,
+  .profile-certificate-banner,
+  .profile-certificate-seal { border-width: 3px; }
+}
+
+@page profile-survival-certificate { size: landscape; }
+
+@media print {
+  .narrow.profile-certificate-page {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .profile-certificate-paper {
+    page: profile-survival-certificate;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

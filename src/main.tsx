@@ -86,6 +86,7 @@ import {
   SurvivalVote,
 } from "./expansion";
 import { profilePath, profileReturn } from "./profile-navigation";
+import { ProfileCertificate } from "./profile-certificate";
 import { AdminDashboard } from "./admin";
 import { People, ProfileConnections } from "./people";
 import { MessageModeration, Messages, MessagesLink, useMessageUnread, useMessageUpdates } from "./messages";
@@ -311,6 +312,7 @@ function Shell() {
             element={<ProfileEditor key="edit" onboarding={false} />}
           />
           <Route path={profilePath} element={<Require><ProfileOverview own /></Require>} />
+          <Route path={profilePath + "/certificate"} element={<Require>{session && <ProfileCertificate key={session.user.id} />}</Require>} />
           <Route path="/u/:username" element={<ProfileOverview />} />
           <Route path="/community" element={<Community />} />
           <Route path="/circles" element={<CirclesRoute />} />
@@ -2023,6 +2025,12 @@ function ProfileOverview({ own = false }: { own?: boolean }) {
           <PublicBadge key={profile.username} username={profile.username} fromProfile={source} />
         </div>
       </header>
+      {owner && (
+        <section className="profile-activity" aria-labelledby="profile-certificate-title">
+          <h2 id="profile-certificate-title">Certificate of Survival</h2>
+          <Link className="button secondary" to={profilePath + "/certificate"}>Get your certificate</Link>
+        </section>
+      )}
       <section className="profile-activity" aria-labelledby="profile-activity-title">
         <h2 id="profile-activity-title">Public activity</h2>
         <Status error={current?.error} />

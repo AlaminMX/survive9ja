@@ -68,6 +68,14 @@ Chromium captures are in `work/screenshots/`. The local SQL checks used PGlite a
 - Confirm the latest Supabase backup, its retention, and the recovery point your plan supports. Rehearse restoring to a separate project and verify that Auth, message access and voice playback work with a Vercel preview pointed at it. Include Storage objects in the recovery plan because a database backup does not restore uploaded files.
 - If a release causes elevated errors, use Vercel to roll back to the last healthy deployment after checking that it is compatible with the currently applied database migrations. Recheck the homepage, sign-in and chat. If the incident involves data loss or exposure, restrict access to the affected feature and preserve logs before pursuing database recovery.
 
+### Profile Survival Certificate
+
+Apply the profile certificate migration before deploying the app. The certificate on **My profile** costs ₦350 and checkout is marked as coming soon. An administrator can open their own certificate without a payment record.
+
+To recognize the existing certificate payment for Nexel, sign in as the main administrator, open **Admin → Accounts**, search for the account and verify its identifying details, then choose **Record certificate payment** on that account. The record is tied to the account ID, and the audit log records the administrator who entered it. This records a manual settlement without initiating a Paystack charge.
+
+The coat-of-arms artwork is a PNG rendering of [Coat of arms of Nigeria by Lumia1234](https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Nigeria.svg), licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
 ### If the deployed feed says Supabase is missing
 
 Vite reads the public configuration during the Vercel build. Set the project URL and the Supabase **publishable** key or legacy **anon** key on the exact Vercel project serving the domain you use. Use `VITE_SUPABASE_URL` with `VITE_SUPABASE_ANON_KEY` (or `VITE_SUPABASE_PUBLISHABLE_KEY`). The build also recognises matching public pairs supplied by the integration under `NEXT_PUBLIC_SUPABASE_` or `SUPABASE_`. Keep the two values in the same environment scope and use values from the same Supabase project. Use the Production scope for your live domain and redeploy after changes.
