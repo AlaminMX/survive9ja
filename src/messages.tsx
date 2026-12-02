@@ -15,22 +15,35 @@ const clock = new Intl.DateTimeFormat("en-NG", {
 });
 const formatTime = (value: string) => clock.format(new Date(value));
 
-function useMessageUpdates(member?: string) {
+export function useMessageUpdates(member?: string) {
   const topic = useId();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!member || !db) return;
     const client = db;
-    const refresh = () => setRevision((value) => value + 1);
+    const refresh = () => {
+      if (!document.hidden && navigator.onLine)
+        setRevision((value) => value + 1);
+    };
+    let subscribed = false;
     const channel = client.channel("dm-" + topic)
       .on("postgres_changes", { event: "*", schema: "public", table: "dm_changes", filter: "member=eq." + member }, refresh)
-      .subscribe((status) => { if (status === "SUBSCRIBED") refresh(); });
-    const poll = window.setInterval(() => { if (!document.hidden) refresh(); }, 20000);
-    window.addEventListener("focus", refresh);
+      .subscribe((status) => {
+        subscribed = status === "SUBSCRIBED";
+        if (subscribed) refresh();
+      });
+    // Stagger fallback requests so reconnecting clients do not poll in sync.
+    let pollCount = 0;
+    const poll = window.setInterval(() => {
+      pollCount += 1;
+      // Reconcile occasionally even when a connected channel misses an event.
+      if (!subscribed || pollCount % 4 === 0) refresh();
+    }, 20000 + Math.random() * 5000);
+    document.addEventListener("visibilitychange", refresh);
     window.addEventListener("online", refresh);
     return () => {
       window.clearInterval(poll);
-      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("online", refresh);
       void client.removeChannel(channel);
     };
@@ -38,8 +51,7 @@ function useMessageUpdates(member?: string) {
   return revision;
 }
 
-export function useMessageUnread(member?: string) {
-  const revision = useMessageUpdates(member);
+export function useMessageUnread(member: string | undefined, revision: number) {
   const [count, setCount] = useState<{ member: string; unread: number }>();
   useEffect(() => {
     let active = true;
@@ -68,10 +80,9 @@ export function MessagesLink({ unread, mobile = false }: { unread: number; mobil
   );
 }
 
-export function Messages({ member }: { member: string }) {
+export function Messages({ revision }: { revision: number }) {
   const { id, username } = useParams();
   const [tab, setTab] = useState<"chats" | "requests">("chats");
-  const revision = useMessageUpdates(member);
   const [rows, setRows] = useState<Thread[]>();
   const [more, setMore] = useState(false);
   const [paging, setPaging] = useState(false);

@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwind()],
+    // Only the validated public configuration below should reach the browser.
+    envPrefix: [],
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(url?.trim() ?? ""),
       "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(

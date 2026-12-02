@@ -88,7 +88,7 @@ import {
 import { profilePath, profileReturn } from "./profile-navigation";
 import { AdminDashboard } from "./admin";
 import { People, ProfileConnections } from "./people";
-import { MessageModeration, Messages, MessagesLink, useMessageUnread } from "./messages";
+import { MessageModeration, Messages, MessagesLink, useMessageUnread, useMessageUpdates } from "./messages";
 import "./style.css";
 import "./gist.css";
 
@@ -193,7 +193,9 @@ function Logo() {
 function Shell() {
   const { profile, session, loading } = useAccount();
   const viewer = { username: profile?.username, canFollow: Boolean(session?.user.email_confirmed_at && profile?.completed_at) };
-  const unreadMessages = useMessageUnread(viewer.canFollow ? session?.user.id : undefined);
+  const messagingMember = viewer.canFollow ? session?.user.id : undefined;
+  const messageRevision = useMessageUpdates(messagingMember);
+  const unreadMessages = useMessageUnread(messagingMember, messageRevision);
   const [callbackPending, setCallbackPending] = useState(
     (authCallback.type === "recovery" && window.location.pathname !== resetPath) ||
       (window.location.pathname === "/" && (authCallback.type === "signup" || authCallback.failed)),
@@ -272,9 +274,9 @@ function Shell() {
       </header>
       <main id="main" tabIndex={-1}>
         <Routes>
-          <Route path="/messages" element={<Require>{session && <Messages key={session.user.id} member={session.user.id} />}</Require>} />
-          <Route path="/messages/:id" element={<Require>{session && <Messages key={session.user.id} member={session.user.id} />}</Require>} />
-          <Route path="/messages/new/:username" element={<Require>{session && <Messages key={session.user.id} member={session.user.id} />}</Require>} />
+          <Route path="/messages" element={<Require>{session && <Messages key={session.user.id} revision={messageRevision} />}</Require>} />
+          <Route path="/messages/:id" element={<Require>{session && <Messages key={session.user.id} revision={messageRevision} />}</Require>} />
+          <Route path="/messages/new/:username" element={<Require>{session && <Messages key={session.user.id} revision={messageRevision} />}</Require>} />
           <Route path="/search" element={<People viewer={viewer} />} />
           <Route path="/u/:username/followers" element={<People viewer={viewer} direction="followers" />} />
           <Route path="/u/:username/following" element={<People viewer={viewer} direction="following" />} />
