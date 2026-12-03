@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CertificateFormat } from "./certificate-download";
 import { Link } from "react-router-dom";
 import { message, rpc } from "./api";
 import { profilePath } from "./profile-navigation";
@@ -13,6 +14,24 @@ export function ProfileCertificate() {
   const [access, setAccess] = useState<CertificateAccess>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [downloading, setDownloading] = useState<CertificateFormat>();
+  const [downloadError, setDownloadError] = useState("");
+  const paper = useRef<HTMLDivElement>(null);
+
+  async function download(format: CertificateFormat) {
+    if (!paper.current || downloading) return;
+    const certificate = paper.current;
+    setDownloading(format);
+    setDownloadError("");
+    try {
+      const { downloadCertificate } = await import("./certificate-download");
+      await downloadCertificate(certificate, format);
+    } catch {
+      setDownloadError("Couldn’t download your certificate. Please try again.");
+    } finally {
+      setDownloading(undefined);
+    }
+  }
 
   useEffect(() => {
     let current = true;
@@ -45,7 +64,7 @@ export function ProfileCertificate() {
         </div>
       ) : (
         <article className="printable-certificate profile-certificate">
-          <div className="profile-certificate-paper">
+          <div className="profile-certificate-paper" ref={paper}>
             <div className="profile-certificate-masthead">
               <div><b className="profile-certificate-brand">Survive<span>9ja</span></b><em>…because you dey survive somehow</em></div>
               <img src="/certificate-nigeria-arms.png" alt="" />
@@ -78,7 +97,15 @@ export function ProfileCertificate() {
               </div>
             </div>
           </div>
-          <button className="button secondary" onClick={() => window.print()}>Print or save as PDF</button>
+          <div className="item-actions profile-certificate-downloads">
+            <button className="button secondary" disabled={Boolean(downloading)} onClick={() => void download("png")}>
+              {downloading === "png" ? "Preparing image…" : "Save as image"}
+            </button>
+            <button className="button secondary" disabled={Boolean(downloading)} onClick={() => void download("pdf")}>
+              {downloading === "pdf" ? "Preparing PDF…" : "Download PDF"}
+            </button>
+          </div>
+          {downloadError && <p className="notice error" role="alert">{downloadError}</p>}
         </article>
       )}
     </section>

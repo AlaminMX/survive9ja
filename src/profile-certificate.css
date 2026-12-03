@@ -168,7 +168,32 @@
 }
 
 .profile-certificate-signature small { font-size: 1.25cqw; }
-.profile-certificate > button { margin-top: 18px; }
+.profile-certificate-downloads {
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.profile-certificate-export {
+  position: fixed;
+  top: 0;
+  left: -1100px;
+  width: 1080px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.profile-certificate-export .profile-certificate-paper {
+  box-sizing: border-box;
+  width: 100%;
+  height: 720px;
+  border-width: 7px;
+  align-content: center;
+}
+
+.profile-certificate-export h2 {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 
 @media (max-width: 540px) {
   .profile-certificate-paper,
@@ -186,6 +211,8 @@
     padding: 0;
     margin: 0;
   }
+
+  .profile-certificate-downloads { display: none !important; }
 
   .profile-certificate-paper {
     page: profile-survival-certificate;

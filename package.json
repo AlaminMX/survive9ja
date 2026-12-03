@@ -12,7 +12,9 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@supabase/supabase-js": "^2",
+    "html-to-image": "1.11.13",
     "lucide-react": "^0.468",
+    "pdf-lib": "1.17.1",
     "react": "^19",
     "react-dom": "^19",
     "react-router-dom": "^7"
