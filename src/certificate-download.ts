@@ -20,7 +20,7 @@ export async function downloadCertificate(paper: HTMLElement, format: Certificat
     }
     image = await toBlob(copy, {
       width: 1080,
-      height: 720,
+      height: 764,
       pixelRatio: 2,
       preferredFontFormat: "woff2",
     });
@@ -34,7 +34,7 @@ export async function downloadCertificate(paper: HTMLElement, format: Certificat
     const { PDFDocument } = await import("pdf-lib");
     const pdf = await PDFDocument.create();
     const artwork = await pdf.embedPng(await image.arrayBuffer());
-    const page = pdf.addPage([792, 528]);
+    const page = pdf.addPage([792, 792 * 764 / 1080]);
     const { width, height } = page.getSize();
     page.drawImage(artwork, { x: 0, y: 0, width, height });
     file = new Blob([Uint8Array.from(await pdf.save())], { type: "application/pdf" });

@@ -74,7 +74,7 @@ Apply the profile certificate migration before deploying the app. The certificat
 
 To recognize the existing certificate payment for Nexel, sign in as the main administrator, open **Admin → Accounts**, search for the account and verify its identifying details, then choose **Record certificate payment** on that account. The record is tied to the account ID, and the audit log records the administrator who entered it. This records a manual settlement without initiating a Paystack charge.
 
-The coat-of-arms artwork is a PNG rendering of [Coat of arms of Nigeria by Lumia1234](https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Nigeria.svg), licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+Apply the certificate numbering migration after the profile certificate migration. Eligible members receive a permanent serial and Lagos issue date the first time they open their certificate after numbering is enabled. Previously downloaded certificates did not record issuance dates, so they receive their serial on their first visit after the migration.
 
 ### If the deployed feed says Supabase is missing
 

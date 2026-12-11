@@ -8,7 +8,11 @@ import "./profile-certificate.css";
 type CertificateAccess = {
   price_kobo: number;
   holder: string | null;
+  serial: string | null;
+  issued_on: string | null;
 };
+
+const conditions = ["Sapa", "NEPA", "Fuel scarcity", "Market prices", "Unexpected debit alerts", "Traffic (any city)", "“Who has 2k?”", "Transaction pending"];
 
 export function ProfileCertificate() {
   const [access, setAccess] = useState<CertificateAccess>();
@@ -62,38 +66,70 @@ export function ProfileCertificate() {
           <p>₦{(access.price_kobo / 100).toLocaleString("en-NG")} per certificate</p>
           <p>Certificate payments are coming soon.</p>
         </div>
+      ) : !access.serial || !access.issued_on ? (
+        <p className="notice" role="status">Certificate numbering is being set up. Please try again shortly.</p>
       ) : (
         <article className="printable-certificate profile-certificate">
           <div className="profile-certificate-paper" ref={paper}>
-            <div className="profile-certificate-masthead">
-              <div><b className="profile-certificate-brand">Survive<span>9ja</span></b><em>…because you dey survive somehow</em></div>
-              <img src="/certificate-nigeria-arms.png" alt="" />
-              <div className="profile-certificate-commission">
-                <strong>Federal Republic of Nigeria</strong>
-                <em>Survival Affairs Commission<br />(Unofficial Division)</em>
+            <div className="profile-certificate-form">
+              <div className="certificate-watermark" aria-hidden="true">
+                {Array.from({ length: 75 }, (_, index) => (
+                  <div key={index}>{"SURVIVE9JA · STILL ALIVE · ".repeat(19)}</div>
+                ))}
               </div>
-            </div>
-            <div className="profile-certificate-title">
-              <span>Certificate of</span>
-              <strong>Survival</strong>
-            </div>
-            <p className="profile-certificate-intro">This is to officially certify that</p>
-            <h2>{access.holder}</h2>
-            <p className="profile-certificate-intro">and has exceeded the nationally recognised daily limit of ‘OMO’<br /> on multiple occasions.</p>
-            <p className="profile-certificate-copy">Demonstrated exceptional ability to say “God dey” under economically hostile conditions.
-              Survived Sapa without declaring bankruptcy, experienced multiple episodes of NEPA-induced darkness,
-              maintained emotional stability despite repeated debit alerts, and successfully navigated the Nigerian economy
-              without losing the will to live.</p>
-            <p className="profile-certificate-banner">100% survivor. 0% guaranteed peace of mind.</p>
-            <div className="profile-certificate-footer">
-              <span className="profile-certificate-seal" aria-hidden="true">★<br />Still<br /> alive<br />★★★★★</span>
-              <div>
-                <strong>Congratulations.</strong>
-                <p>You have suffered, adapted, improvised and survived.<br />Na person wey survive Nigeria go understand.</p>
+              <div className="certificate-masthead">
+                <div className="certificate-logo">
+                  <small>Survival Affairs</small>
+                  <strong>S9</strong>
+                  <small>Department</small>
+                </div>
+                <div className="certificate-brand">
+                  <strong>Survive9ja</strong>
+                  <em>…because you dey survive somehow</em>
+                </div>
+                <div className="certificate-number">
+                  <span className="certificate-flag" aria-label="Nigeria" role="img" />
+                  <strong>No. {access.serial.padStart(6, "0")}</strong>
+                  <small>Form SAD-1, rev. Dec 2026</small>
+                </div>
               </div>
-              <div className="profile-certificate-signature">
-                <em>Survive9ja Team</em>
-                <small>Survival Affairs Commission</small>
+              <div className="certificate-identity">
+                <p className="certificate-title">Certificate of Survival</p>
+                <p><em>This is to certify that</em></p>
+                <h2>{access.holder}</h2>
+                <small>(name of survivor)</small>
+                <p>has, as of <time dateTime={access.issued_on}>{access.issued_on.split("-").reverse().join(" / ")}</time>, successfully survived Nigeria,<br />
+                  and is hereby declared alive, breathing and (somehow) hopeful.</p>
+              </div>
+              <div className="certificate-details">
+                <div>
+                  <h3>Conditions endured</h3>
+                  <ul>
+                    {conditions.map((condition) => <li key={condition}><span aria-hidden="true">✓</span>{condition}</li>)}
+                  </ul>
+                </div>
+                <div>
+                  <h3>Findings of the Department</h3>
+                  <p>Subject has repeatedly said “God dey” under economically hostile conditions and has exceeded the nationally recognised daily limit of ‘omo’ on multiple occasions. No appeal is possible.</p>
+                  <p className="certificate-limit">Daily ‘omo’ limit: <strong>Exceeded</strong></p>
+                </div>
+              </div>
+              <div className="certificate-attestation">
+                <div className="certificate-signature">
+                  <svg viewBox="0 0 245 58" fill="none" aria-hidden="true">
+                    <path d="M5 47C20 21 36 5 42 15c7 10-4 37-2 34C54 30 68 12 79 17c13 7-4 22-9 25 20-18 36-29 43-25 8 5 0 14-9 18 14-4 24-17 32-16 5 1-6 14 3 13 15-2 21-13 34-13 7 0 7 7 16 8 16 1 30-9 49-17M44 54c50-9 107-12 164-10" stroke="#33498c" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <p>Director-General, Survival Affairs<br /><em>(acting, since forever)</em></p>
+                </div>
+                <div className="certificate-stamp"><small>Survive9ja</small><strong>Still<br />Alive</strong><small>No refunds</small></div>
+                <div className="certificate-imprint">
+                  <span aria-hidden="true" />
+                  <p>survive9ja.vercel.app</p>
+                </div>
+              </div>
+              <div className="certificate-footer">
+                <p>Survival is not for the weak. And apparently, neither is being Nigerian.</p>
+                <small>Not legal tender. Not a visa. Not accepted by landlords. Void if the ‘omo’ limit is exceeded before 9am. Valid until further notice.</small>
               </div>
             </div>
           </div>
