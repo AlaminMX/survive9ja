@@ -122,10 +122,10 @@ export function ProfileCertificate() {
                   <p>Director-General, Survival Affairs<br /><em>(acting, since forever)</em></p>
                 </div>
                 <div className="certificate-stamp"><small>Survive9ja</small><strong>Still<br />Alive</strong><small>No refunds</small></div>
-                <div className="certificate-imprint">
-                  <span aria-hidden="true" />
-                  <p>survive9ja.vercel.app</p>
-                </div>
+                <a className="certificate-imprint" href="https://survive9ja.vercel.app/profile/certificate">
+                  <img src="/certificate-profile-qr.png" alt="Scan to open your certificate page" />
+                  <span>survive9ja.vercel.app/profile/certificate</span>
+                </a>
               </div>
               <div className="certificate-footer">
                 <p>Survival is not for the weak. And apparently, neither is being Nigerian.</p>

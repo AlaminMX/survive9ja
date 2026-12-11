@@ -186,13 +186,17 @@
   text-transform: uppercase;
 }
 .certificate-stamp small { font-size: .76cqw; letter-spacing: .1em; margin: .24cqw 0; }
-.certificate-imprint { justify-self: end; width: 88%; font: 1.25cqw "Courier New", monospace; }
-.certificate-imprint span {
-  display: block;
-  height: 3cqw;
-  margin-bottom: .55cqw;
-  background: repeating-linear-gradient(90deg, #202a21 0 1px, transparent 1px 3px, #202a21 3px 6px, transparent 6px 8px, #202a21 8px 10px, transparent 10px 11px);
+.certificate-imprint {
+  justify-self: end;
+  display: grid;
+  justify-items: center;
+  gap: .45cqw;
+  color: var(--certificate-green);
+  font: 1.08cqw "Courier New", monospace;
+  text-align: center;
 }
+.certificate-imprint img { display: block; width: 9cqw; height: 9cqw; image-rendering: pixelated; }
+.certificate-imprint span { overflow-wrap: anywhere; }
 .certificate-footer p { color: var(--certificate-green); font-size: 1.76cqw; font-style: italic; }
 .certificate-footer small { font-size: .92cqw; }
 
