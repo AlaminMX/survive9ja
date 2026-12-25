@@ -1,0 +1,23 @@
+name: Survive9ja availability
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify website, browser assets and checkout availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://www.survive9ja.com.ng
+          get_page() { curl --fail --silent --show-error --retry 2 --max-time 15 "$base$1"; }
+          html=$(get_page /)
+          asset=$(grep -oE '/assets/index-[a-zA-Z0-9_-]+\.js' <<< "$html" | head -1)
+          test -n "$asset"
+          get_page "$asset" > app.js
+          grep -q 'Survive9ja' app.js
+          get_page /api/paystack/checkout | jq -e '.enabled == true' > /dev/null
