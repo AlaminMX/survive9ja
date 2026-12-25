@@ -55,7 +55,7 @@ import {
   type Kind,
   type Profile,
 } from "./data";
-import { authCallback, db, message, preview, rpc } from "./api";
+import { authCallback, db, googleSignInEnabled, message, preview, rpc } from "./api";
 import { validateProfile, type ProfileFields } from "./profile-validation";
 import { examples } from "./examples";
 import { AvatarEditor, uploadAvatar, type AvatarChange } from "./avatar";
@@ -1235,6 +1235,14 @@ function ResetPassword() {
 }
 
 function Auth() {
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void googleSignInEnabled(controller.signal).then(enabled => {
+      if (!controller.signal.aborted) setGoogleEnabled(enabled);
+    });
+    return () => controller.abort();
+  }, []);
   const { session, profile, loading } = useAccount();
   const location = useLocation();
   const authState = location.state as {
@@ -1388,7 +1396,7 @@ function Auth() {
                 : "Sign in"}
         </button>
       </form>
-      {(mode === "login" || mode === "register") && (
+      {googleEnabled && (mode === "login" || mode === "register") && (
         <button
           className="button secondary google"
           disabled={!db || busy}
