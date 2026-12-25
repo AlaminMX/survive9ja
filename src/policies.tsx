@@ -1,3 +1,4 @@
+import { SupportEmail } from "./support-email";
 import { Link } from "react-router-dom";
 
 export const policyVersion = "v1";
@@ -47,7 +48,7 @@ export function Terms() {
         If you were debited but your certificate is missing, refresh the
         certificate page and avoid paying again. For a duplicate debit, a
         missing certificate or a refund request, <Link to="/support">contact
-        support</Link> with the payment reference, amount and date. We review
+        support</Link> or email <SupportEmail /> with the payment reference, amount and date. We review
         the payment record and delivery status. Never send card details, PINs,
         passwords or one-time codes. Your rights under applicable Nigerian
         consumer law remain in place.
@@ -133,7 +134,7 @@ export function Privacy() {
         Under the Nigeria Data Protection Act, you can request access,
         correction, deletion or a portable copy of your data, or object to or
         request limits on processing where applicable. <Link to="/support">Send
-        a privacy request</Link> and tell us what you need. We may need to
+        a privacy request</Link> or email <SupportEmail /> and tell us what you need. We may need to
         verify your identity. You may also complain to the{" "}
         <a href="https://ndpc.gov.ng/">Nigeria Data Protection Commission</a>.
       </p>

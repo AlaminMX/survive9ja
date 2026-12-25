@@ -1,3 +1,4 @@
+import { SupportEmail } from "./support-email";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { message, rpc } from "./api";
@@ -11,7 +12,8 @@ export function SupportPage({ member }: { member: boolean }) {
   return <section className="narrow feature-page">
     <Link to="/" className="back">← The Square</Link>
     <h1>Support</h1>
-    <p>Paid ₦350 and still waiting? <Link to="/profile/certificate">Check your certificate</Link> before paying again. If it’s missing, include your Paystack reference below.</p>
+    <p>Email <SupportEmail /> for help, even if you can’t sign in.</p>
+    <p>Paid ₦350 and still waiting? <Link to="/profile/certificate">Check your certificate</Link> before paying again. If it’s missing, include your Paystack reference in your request.</p>
     <p>For a refund review, privacy request or account help, send a private request to the site administrators. Never include a password, card number, PIN or verification code.</p>
     {!member ? <p><Link to="/auth" state={{ next: "/support" }}>Sign in</Link> and complete your profile to send a request. <Link to="/auth?forgot=1">Reset your password</Link></p>
       : <Requests inbox={false} />}

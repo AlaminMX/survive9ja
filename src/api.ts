@@ -10,6 +10,19 @@ export const authCallback = {
 };
 
 export const db = url && key ? createClient(url, key) : null;
+export async function googleSignInEnabled(signal: AbortSignal): Promise<boolean> {
+  if (!url || !key) return false;
+  try {
+    const response = await fetch(new URL("/auth/v1/settings", url), {
+      headers: { apikey: key }, cache: "no-store", signal,
+    });
+    return response.ok && (await response.json())?.external?.google === true;
+  } catch {
+    // Email sign-in should still work if the provider list is unavailable.
+    return false;
+  }
+}
+
 export const preview = !db && import.meta.env.DEV;
 export async function rpc<T>(
   name: string,
