@@ -38,7 +38,7 @@ export function Terms() {
       <h2>Certificate of Survival</h2>
       <p>
         The optional digital Certificate of Survival on My profile costs ₦350
-        once per account. Paystack processes the payment. After verification,
+        once per account, plus a processing fee that you pay. Paystack shows the total before you pay. After verification,
         open <Link to="/profile/certificate">your certificate</Link> to download
         it as an image or PDF. Repeat downloads are free. This is a community
         keepsake. Survival Level badges and award certificates remain free.

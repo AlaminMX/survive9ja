@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { db, message } from "./api";
+import { authOrigin, db, message } from "./api";
 
 type Identity = {
   initialize(options: {
@@ -105,7 +105,7 @@ export function GoogleSignIn({ disabled, onError }: {
     setBusy(true);
     try {
       const { error } = await db.auth.signInWithOAuth({
-        provider: "google", options: { redirectTo: window.location.origin + "/auth" },
+        provider: "google", options: { redirectTo: authOrigin + "/auth" },
       });
       if (error) throw error;
     } catch (error) {

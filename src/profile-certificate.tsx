@@ -69,7 +69,7 @@ export function ProfileCertificate() {
       ) : !access.holder ? (
         <div className="community-call">
           <h2>Acquire your certificate</h2>
-          <p>₦{(access.price_kobo / 100).toLocaleString("en-NG")} once for this account</p>
+          <p>₦{(access.price_kobo / 100).toLocaleString("en-NG")} once for this account, plus Paystack’s processing fee.</p>
           {!checkout.ready ? (
             <>
               {checkout.error ? (
@@ -86,7 +86,7 @@ export function ProfileCertificate() {
             </>
           ) : (
             <>
-              <p>Paystack receives your email, payment reference and amount to process the payment. You can download your certificate again for free.</p>
+              <p>You pay the processing fee. Review the total on Paystack before paying. We share your email, reference and amount with Paystack. You can download your certificate again for free.</p>
               <button
                 className="button primary"
                 disabled={checkout.busy}
