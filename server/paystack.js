@@ -94,12 +94,23 @@ export async function verifyCertificate(settings, reference) {
   return settleCharge(settings, reference, charge);
 }
 
+const certificatePrice = 35000;
+
+// Paystack reports the gross charge when the customer covers processing.
+// Only exclude a fee independently itemized on the verified transaction.
+function matchesPrice({ amount, requested_amount: requested, fees }) {
+  if (requested != null && requested !== certificatePrice) return false;
+  if (amount === certificatePrice) return true;
+  return requested === certificatePrice && Number.isSafeInteger(amount) &&
+    Number.isSafeInteger(fees) && fees > 0 && amount - fees === certificatePrice;
+}
+
 export async function recoverCertificate(settings, attempt, email) {
   const { reference } = attempt;
   if (!validReference(reference)) throw Error("Invalid payment reference.");
   const charge = await paystack(settings, "/transaction/verify/" + reference);
   if (charge && (charge.reference !== reference || charge.domain !== settings.mode ||
-      charge.amount !== 35000 || charge.currency !== "NGN" ||
+      !matchesPrice(charge) || charge.currency !== "NGN" ||
       charge.customer?.email?.toLowerCase() !== email.toLowerCase()))
     throw Error("Payment details do not match.");
   if (attempt.can_close && (charge === null || ["failed", "abandoned"].includes(charge?.status))) {
@@ -116,11 +127,11 @@ export async function settleCharge(settings, reference, charge) {
     charge.reference !== reference ||
     charge.domain !== settings.mode ||
     charge.currency !== "NGN" ||
-    charge.amount !== 35000
+    !matchesPrice(charge)
   ) return false;
   const result = await supabase(settings).rpc("settle_paystack_payment", {
     p_reference: reference,
-    p_amount: charge.amount,
+    p_amount: certificatePrice,
     p_currency: charge.currency,
   });
   if (result.error) throw Object.assign(Error("Payment settlement unavailable."), { dbCode: result.error.code });

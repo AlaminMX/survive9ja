@@ -1309,7 +1309,9 @@ function Auth() {
       }
     } catch (reason) {
       const problem = message(reason);
-      if (!credentials) {
+      if (!credentials && typeof reason === "object" && reason && "status" in reason && reason.status === 429) {
+        setError("Too many email requests. Check your inbox and spam folder for the most recent link before trying again later.");
+      } else if (!credentials) {
         setError(forgot
           ? "We couldn’t request a password reset. Wait a moment and try again."
           : "We couldn’t request a confirmation email. Wait a moment and try again.");

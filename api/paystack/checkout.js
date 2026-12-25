@@ -74,6 +74,7 @@ export default async function handler(request, response) {
     const checkout = await paystack(settings, "/transaction/initialize", {
       email: user.email,
       amount: payment.amount,
+      bearer: "account",
       currency: "NGN",
       reference: payment.reference,
       callback_url: callback.href,
