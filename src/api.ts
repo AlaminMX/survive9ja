@@ -6,6 +6,10 @@ const callbackHash = new URLSearchParams(window.location.hash.slice(1));
 const callbackSearch = new URLSearchParams(window.location.search);
 export const authCallback = {
   type: callbackHash.get("type"),
+  // OAuth returns can have a session fragment with no email-link type.
+  sessionReturn: callbackHash.has("access_token") && callbackHash.has("refresh_token"),
+  googleCancelled: [callbackSearch, callbackHash].some(params =>
+    params.get("error") === "access_denied" && params.get("error_code") !== "otp_expired"),
   failed: callbackHash.has("error") || callbackSearch.has("error"),
 };
 

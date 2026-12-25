@@ -88,6 +88,7 @@ import {
 import { profilePath, profileReturn } from "./profile-navigation";
 import { policyVersion, Privacy, Terms } from "./policies";
 import { ProfileCertificate } from "./profile-certificate";
+import { GoogleSignIn } from "./google-sign-in";
 import { AdminMfa } from "./admin-mfa";
 import { SupportPage } from "./support";
 import { checkNewPassword } from "./password-check";
@@ -96,6 +97,7 @@ import { People, ProfileConnections } from "./people";
 import { MessageModeration, Messages, MessagesLink, useMessageUnread, useMessageUpdates } from "./messages";
 import "./style.css";
 import "./gist.css";
+import "./auth.css";
 
 const settings = "/settings/profile";
 const resetPath = "/reset-password";
@@ -213,7 +215,7 @@ function Shell() {
   const unreadMessages = useMessageUnread(messagingMember, messageRevision);
   const [callbackPending, setCallbackPending] = useState(
     (authCallback.type === "recovery" && window.location.pathname !== resetPath) ||
-      (window.location.pathname === "/" && (authCallback.type === "signup" || authCallback.failed)),
+      (window.location.pathname === "/" && (authCallback.sessionReturn || authCallback.type === "signup" || authCallback.failed)),
   );
   const navigate = useNavigate();
   useEffect(() => {
@@ -242,6 +244,8 @@ function Shell() {
     window.scrollTo(0, 0);
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [location.pathname]);
+  if (callbackPending)
+    return <main id="main"><p className="narrow" role="status">Finishing sign-in…</p></main>;
   return (
     <>
       <a className="skip" href="#main">
@@ -281,9 +285,9 @@ function Shell() {
             {viewer.canFollow && <MessagesLink unread={unreadMessages} />}
             <Link
               className="signin header-account"
-              to={profile?.completed_at ? profilePath : "/auth"}
+              to={profile?.completed_at ? profilePath : session ? "/onboarding" : "/auth"}
             >
-              {profile?.completed_at ? "My profile" : "Sign in"}
+              {profile?.completed_at ? "My profile" : session ? "Finish setup" : "Sign in"}
             </Link>
           </div>
         </div>
@@ -1153,30 +1157,6 @@ function PasswordField({
           aria-label={visible ? "Hide password" : "Show password"}
           onClick={() => setVisible(!visible)}
         >
-          <svg
-            aria-hidden="true"
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.65"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path
-              d={
-                visible
-                  ? "M5 4h14v7l-4 3-3-3-3 3-4-3z"
-                  : "M5 4h14v12l-4 3-3-3-3 3-4-3z"
-              }
-            />
-            {visible ? (
-              <path d="M12 14v7m-3-2 3 2 3-2M9 8h6" />
-            ) : (
-              <path d="M9 10h6m-6 3h6" />
-            )}
-          </svg>
           <span>{visible ? "Hide" : "Show"}</span>
         </button>
       </div>
@@ -1193,7 +1173,9 @@ function ResetPassword() {
   const [error, setError] = useState("");
   const allowed = !!session && sessionStorage.getItem(recoveryKey) === session.user.id && !authCallback.failed;
   return (
-    <Narrow title="Choose a new password" back="/">
+    <section className="narrow auth-panel">
+      <Link className="back" to="/auth"><ArrowLeft size={16} /> Back to sign in</Link>
+      <h1>{updated ? "Password updated" : "Choose a new password"}</h1>
       {updated ? (
         <>
           <Status info="Your password was updated. Use it the next time you sign in." />
@@ -1220,6 +1202,7 @@ function ResetPassword() {
             setBusy(false);
           }
         }}>
+          <p>Set a new password for <strong>{session.user.email}</strong>.</p>
           <Status error={error} />
           <PasswordField existing={false} reset />
           <button className="button primary" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
@@ -1230,7 +1213,8 @@ function ResetPassword() {
           <Link className="button primary" to="/auth?forgot=1">Request a new reset link</Link>
         </>
       )}
-    </Narrow>
+      <p className="auth-help"><Link to="/support">Get help with your account</Link></p>
+    </section>
   );
 }
 
@@ -1249,80 +1233,88 @@ function Auth() {
     next?: string;
     confirmationFailed?: boolean;
   } | null;
-  const confirmationFailed = authCallback.failed || authState?.confirmationFailed;
+  const confirmationFailed = !authCallback.googleCancelled && (authCallback.failed || authState?.confirmationFailed);
   const search = new URLSearchParams(location.search);
-  const [mode, setMode] = useState(() =>
+  type Mode = "login" | "register" | "forgot" | "resend";
+  const [mode, setMode] = useState<Mode>(() =>
     search.has("forgot") ? "forgot" : confirmationFailed || search.has("resend") ? "resend" : "login",
   );
   const [busy, setBusy] = useState(false);
-  const [accountEmail, setAccountEmail] = useState("");
+  const [destination, setDestination] = useState("");
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState(() =>
-    confirmationFailed
-      ? "This confirmation link expired or was already used. Request a fresh link below, or sign in if you already confirmed your email."
-      : "",
+    search.has("forgot") ? "" : authCallback.googleCancelled
+      ? "Google sign-in was cancelled. You can try again or sign in with email."
+      : confirmationFailed
+        ? "This confirmation link has expired or was already used. Request a new one or sign in."
+        : "",
   );
-  const [info, setInfo] = useState("");
   const next = authState?.next;
   const confirmationTarget = window.location.origin + "/onboarding";
-  const base = window.location.origin + "/auth";
+  const credentials = mode === "login" || mode === "register";
+  const forgot = mode === "forgot";
+
+  function changeMode(value: Mode) {
+    setMode(value);
+    setError("");
+    setDestination("");
+    setSent(false);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!db) return;
+    if (!db || loading || busy || sent) return;
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
-    setBusy(true);
     setError("");
-    setInfo("");
+    // Review the exact input, including autofill, before sending a link.
+    // During review there is no editable field a password manager can replace.
+    if (!credentials && !destination) {
+      setDestination(email);
+      return;
+    }
+    setBusy(true);
     try {
-      if (mode === "resend") {
-        const result = await db.auth.resend({
-          type: "signup",
-          email,
-          options: { emailRedirectTo: confirmationTarget },
-        });
-        if (result.error) throw result.error;
-        setInfo(
-          "If this address has an unconfirmed account, check your inbox for a fresh link.",
-        );
-      } else if (mode === "forgot") {
-        const result = await db.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + resetPath,
-        });
-        if (result.error) throw result.error;
-        setInfo(
-          "If an account exists for this address, check your inbox for a reset link.",
-        );
+      if (!credentials) {
+        const result = forgot
+          ? await db.auth.resetPasswordForEmail(destination, {
+              redirectTo: window.location.origin + resetPath,
+            })
+          : await db.auth.resend({
+              type: "signup", email: destination,
+              options: { emailRedirectTo: confirmationTarget },
+            });
+        if (result.error && !["user_not_found", "email_not_confirmed", "email_confirmed", "email_already_confirmed"].includes(result.error.code ?? ""))
+          throw result.error;
+        setSent(true);
       } else if (mode === "register") {
         await checkNewPassword(password);
         const result = await db.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: confirmationTarget },
+          email, password, options: { emailRedirectTo: confirmationTarget },
         });
         if (result.error && !["user_already_exists", "email_exists"].includes(result.error.code ?? ""))
           throw result.error;
-        setInfo(
-          "Check your inbox and spam folder for a confirmation link. If you already have an account, sign in. If you’re still waiting on a link, use Resend confirmation.",
-        );
+        setDestination(email);
+        setSent(true);
       } else {
         const result = await db.auth.signInWithPassword({ email, password });
         if (result.error?.code === "email_not_confirmed") {
-          setMode("resend");
-          setError("Confirm your email before signing in. Open the latest link in your inbox or request a fresh one below.");
+          changeMode("resend");
+          setDestination(email);
+          setError("Confirm your email before signing in. Open the latest link in your inbox or request a fresh one.");
           return;
         }
         if (result.error) throw result.error;
       }
-    } catch (e) {
-      const problem = message(e);
-      if (
-        (mode === "register" || mode === "resend") &&
-        /error sending confirmation email/i.test(e instanceof Error ? e.message : problem)
-      ) {
-        setError(
-          "We couldn’t send the confirmation email. Please try Resend confirmation later.",
-        );
+    } catch (reason) {
+      const problem = message(reason);
+      if (!credentials) {
+        setError(forgot
+          ? "We couldn’t request a password reset. Wait a moment and try again."
+          : "We couldn’t request a confirmation email. Wait a moment and try again.");
+      } else if (mode === "register" && /error sending confirmation email/i.test(problem)) {
+        setError("We couldn’t send the confirmation email. Please try again later.");
       } else {
         setError(problem);
       }
@@ -1331,7 +1323,7 @@ function Auth() {
     }
   }
   if (search.has("reset")) return <Navigate to={resetPath} replace />;
-  if (session && !loading && (mode === "login" || mode === "register"))
+  if (session && !loading && credentials)
     return (
       <Navigate
         to={profile?.completed_at ? next || profilePath : "/onboarding"}
@@ -1339,148 +1331,96 @@ function Auth() {
         replace
       />
     );
+
   return (
-    <Narrow
-      title={
-        mode === "register"
-          ? "Join Survive9ja"
-          : mode === "resend"
-            ? "Resend confirmation email"
-            : mode === "forgot"
-              ? "Reset your password"
-              : "Sign in"
-      }
-      back="/"
-    >
-      <p>
-        {mode === "login"
-          ? "Join the conversation with your community account."
-          : mode === "register"
-            ? "After signup, confirm your email and set up your public profile."
-            : "Use the email address for your community account."}
-      </p>
-      {!db && <Status info="Account features require Supabase setup." />}
-      <Status error={error} info={info} />
-      <form className="form" onSubmit={(e) => void submit(e)}>
-        <label>
-            Email
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={accountEmail}
-              onChange={(event) => {
-                setAccountEmail(event.target.value);
-                setError("");
-              }}
-              required
-            />
-        </label>
-        {(mode === "login" || mode === "register") && (
-          <PasswordField
-            key={mode}
-            existing={mode === "login"}
-            reset={false}
-          />
-        )}
-        <button
-          className="button primary"
-          disabled={!db || busy || loading}
-        >
-          {mode === "register"
-            ? "Create account"
-            : mode === "resend"
-              ? "Send new confirmation link"
-              : mode === "forgot"
-                ? "Send reset link"
-                : "Sign in"}
-        </button>
-      </form>
-      {googleEnabled && (mode === "login" || mode === "register") && (
-        <button
-          className="button secondary google"
-          disabled={!db || busy}
-          onClick={() => {
-            if (db)
-              void db.auth
-                .signInWithOAuth({
-                  provider: "google",
-                  options: { redirectTo: base },
-                })
-                .then(({ error: e }) => {
-                  if (e) setError(message(e));
-                });
-          }}
-        >
-          Continue with Google
+    <section className="narrow auth-panel">
+      {mode === "login" ? (
+        <Link className="back" to="/"><ArrowLeft size={16} /> The Square</Link>
+      ) : (
+        <button className="back" disabled={busy} onClick={() => changeMode("login")}>
+          <ArrowLeft size={16} /> Back to sign in
         </button>
       )}
-      <div className="form-links">
-        {mode === "login" ? (
-          <>
-            <button
-              onClick={() => {
-                setMode("register");
-                setError("");
-                setInfo("");
-              }}
-            >
-              Create an account
-            </button>
-            <button
-              onClick={() => {
-                setMode("forgot");
-                setError("");
-                setInfo("");
-              }}
-            >
-              Forgot password?
-            </button>
-            <button
-              onClick={() => {
-                setMode("resend");
-                setError("");
-                setInfo("");
-              }}
-            >
-              Resend confirmation
-            </button>
-          </>
-        ) : (
-          <>
-            {mode === "register" && (info || error) && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setMode("resend");
-                  setError("");
-                  setInfo("");
-                }}
-              >
-                Resend confirmation
-              </button>
+      <h1>{sent ? "Check your inbox" : mode === "register" ? "Join Survive9ja"
+        : mode === "resend" ? "Confirm your email" : forgot ? "Reset your password" : "Sign in"}</h1>
+      {!db && <Status info="Account features require Supabase setup." />}
+      <Status error={error} />
+      {sent ? (
+        <>
+          <p role="status">
+            {forgot ? "If an account exists for " : "If confirmation is needed for "}
+            <strong>{destination}</strong>
+            {forgot ? ", look for a password reset link there." : ", look for a confirmation link there."}
+            {" "}Check your spam folder too.
+          </p>
+          <button className="button secondary" onClick={() => changeMode(forgot ? "forgot" : "resend")}>
+            {forgot ? "Request another reset link" : "Resend confirmation"}
+          </button>
+        </>
+      ) : (
+        <>
+          {credentials && (
+            <>
+              <p className="auth-policy">
+                Before joining with {googleEnabled ? "Google or email" : "email"}, read our{" "}
+                <Link to="/terms" target="_blank" rel="noopener">Terms and Conditions</Link>{" "}
+                and <Link to="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>.
+              </p>
+              {googleEnabled && (
+                <>
+                  <GoogleSignIn disabled={busy || loading} onError={setError} />
+                  <div className="auth-separator">or use your email</div>
+                </>
+              )}
+            </>
+          )}
+          {!credentials && !destination && (
+            <p>{forgot ? "Enter your account email to request a password reset link."
+              : "Enter the email you used to sign up for a new confirmation link."}</p>
+          )}
+          <form key={mode} className="form" onSubmit={submit} autoComplete={credentials ? "on" : "off"}>
+            {!credentials && destination ? (
+              <div className="auth-review" role="status">
+                <p>Send a {forgot ? "password reset" : "confirmation"} link to</p>
+                <strong>{destination}</strong>
+                <button type="button" disabled={busy} className="text-button"
+                  onClick={() => changeMode(mode)}>Change email</button>
+              </div>
+            ) : (
+              <label>
+                Email address
+                <input
+                  name="email" type="email" required readOnly={busy}
+                  autoComplete={mode === "login" ? "username" : mode === "register" ? "email" : "off"}
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  placeholder="you@example.com"
+                  onChange={() => setError("")}
+                />
+              </label>
             )}
-            {mode === "register" && (info || error) && (
-              <button type="button" onClick={() => {
-                setMode("forgot");
-                setError("");
-                setInfo("");
-              }}>Reset password</button>
+            {credentials && <PasswordField existing={mode === "login"} reset={false} />}
+            {mode === "login" && (
+              <button type="button" className="text-button auth-forgot" disabled={busy}
+                onClick={() => changeMode("forgot")}>Forgot password?</button>
             )}
-            <button
-              onClick={() => {
-                setMode("login");
-                setError("");
-                setInfo("");
-              }}
-            >
-              Back to sign in
+            <button className="button primary" disabled={!db || busy || loading}>
+              {busy ? "Please wait…" : mode === "register" ? "Create account"
+                : mode === "login" ? "Sign in" : !destination ? "Review email address"
+                  : forgot ? "Send reset link" : "Send confirmation link"}
             </button>
-          </>
-        )}
-      </div>
-    </Narrow>
+          </form>
+          {mode === "login" && (
+            <div className="auth-choice">
+              <p>New here? <button type="button" className="text-button" disabled={busy}
+                onClick={() => changeMode("register")}>Create an account</button></p>
+              <button type="button" className="text-button" disabled={busy}
+                onClick={() => changeMode("resend")}>Resend confirmation</button>
+            </div>
+          )}
+        </>
+      )}
+      <p className="auth-help"><Link to="/support">Get help with your account</Link></p>
+    </section>
   );
 }
 function ProfileEditor({ onboarding }: { onboarding: boolean }) {
@@ -1915,7 +1855,7 @@ function CommunityShortcuts() {
   );
 }
 function Community() {
-  const { profile } = useAccount();
+  const { profile, session } = useAccount();
   return (
     <Narrow title="The Community" back="/">
       <p>
@@ -1931,9 +1871,9 @@ function Community() {
         </p>
         <Link
           className="button primary"
-          to={profile?.completed_at ? profilePath : "/auth"}
+          to={profile?.completed_at ? profilePath : session ? "/onboarding" : "/auth"}
         >
-          {profile?.completed_at ? "My profile" : "Join the community"}
+          {profile?.completed_at ? "My profile" : session ? "Finish setup" : "Join the community"}
         </Link>
       </div>
       <CommunityShortcuts />

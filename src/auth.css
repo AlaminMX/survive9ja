@@ -1,0 +1,106 @@
+.narrow.auth-panel {
+  width: min(460px, calc(100% - 32px));
+  margin: clamp(16px, 4vw, 52px) auto 52px;
+  padding: 6px clamp(18px, 4vw, 32px) 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 4px 0 var(--line);
+  overflow-wrap: anywhere;
+}
+.auth-panel > .back {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth-panel > h1 {
+  font-size: clamp(32px, 6vw, 44px);
+  margin: 4px 0 16px;
+}
+.auth-panel > h1::after {
+  width: 58px;
+}
+.auth-panel > .auth-policy,
+.auth-panel > .auth-help,
+.auth-panel .auth-choice {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.auth-panel .google,
+.auth-panel .button {
+  width: 100%;
+  margin: 0;
+}
+.auth-panel .google > div {
+  display: flex;
+  justify-content: center;
+}
+.auth-panel .google {
+  text-align: center;
+}
+.auth-panel .google .text-button {
+  font-size: 13px;
+}
+.auth-panel .auth-separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.auth-separator::before,
+.auth-separator::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.auth-panel .form {
+  gap: 14px;
+  margin: 14px 0 18px;
+}
+.auth-panel .form input:not([type="checkbox"]) {
+  background: var(--paper);
+  font-size: 16px;
+}
+.auth-panel .form .password-control button {
+  min-width: 62px;
+  border-radius: 11px;
+}
+.auth-panel .auth-forgot {
+  font-size: 14px;
+  justify-self: end;
+  margin: -12px 0;
+}
+.auth-panel .button {
+  min-height: 46px;
+  font-size: 16px;
+}
+.auth-panel .auth-review {
+  display: grid;
+  padding: 14px 16px 4px;
+  border-radius: 14px;
+  background: var(--subtle);
+  gap: 4px;
+}
+.auth-review .text-button {
+  justify-self: start;
+  padding: 0;
+}
+.auth-panel .auth-choice {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  text-align: center;
+}
+.auth-panel > .auth-help {
+  text-align: center;
+  margin: 0;
+}
+.auth-panel .auth-help a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

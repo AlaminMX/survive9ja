@@ -49,8 +49,8 @@ export function ProfileCertificate() {
   }, [attempt]);
 
   useEffect(() => {
-    if (checkout.settled) setAttempt(value => value + 1);
-  }, [checkout.settled]);
+    if (checkout.settled || checkout.temporary) setAttempt(value => value + 1);
+  }, [checkout.settled, checkout.temporary]);
 
   return (
     <section className="narrow feature-page profile-certificate-page">
@@ -73,7 +73,7 @@ export function ProfileCertificate() {
           {!checkout.ready ? (
             <>
               {checkout.error ? (
-                <p className="notice error" role="alert">{checkout.error}</p>
+                <p className="notice error" role="alert">{checkout.error} If you were debited, don’t pay again. <Link to="/support">Contact support</Link> with your reference.</p>
               ) : (
                 <p role="status">{checkout.settled ? "Payment confirmed. Loading your certificate…"
                   : checkout.reference ? "We’re checking your last payment. If you cancelled, check again after two minutes. If you were debited, don’t pay again."

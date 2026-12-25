@@ -241,3 +241,19 @@ test("admin MFA instructions do not start checkout or assert an entitlement", as
   assert.match(result.body.error, /two-factor/);
   assert.equal(requests.length, 2);
 });
+
+import reconcile from "../api/paystack/reconcile.js";
+
+test("operator recovery requires a server credential and ignores submitted amounts", async () => {
+  const requests = mockResponses(provider("success"), true);
+  assert.equal((await invoke(reconcile, { reference })).code, 401);
+  process.env.PAYMENT_RECONCILE_SECRET = "x".repeat(64);
+  assert.equal((await invoke(reconcile, { reference }, auth)).code, 401);
+  assert.equal(requests.length, 0);
+  const result = await invoke(reconcile, { reference, amount: 1 }, {
+    authorization: "Bearer " + process.env.PAYMENT_RECONCILE_SECRET,
+  });
+  assert.equal(result.body.settled, true);
+  assert.equal(result.body.customer, undefined);
+  assert.equal(requests[1].body.p_amount, 35000);
+});
