@@ -107,7 +107,7 @@ test("certificate checkout initializes ₦350 with a canonical callback", async 
       url: paystack + "initialize",
       authorization: "Bearer " + secret,
       body: {
-        email: member.email, amount, currency: "NGN", reference,
+        email: member.email, amount, bearer: "account", currency: "NGN", reference,
         callback_url: "https://www.survive9ja.com.ng/profile/certificate?checkout=1",
       },
     },
@@ -256,4 +256,29 @@ test("operator recovery requires a server credential and ignores submitted amoun
   assert.equal(result.body.settled, true);
   assert.equal(result.body.customer, undefined);
   assert.equal(requests[1].body.p_amount, 35000);
+});
+
+test("customer-paid Paystack fee is excluded from certificate settlement on browser and webhook", async () => {
+  const payment = provider("success");
+  Object.assign(payment.data, { amount: 35533, requested_amount: 35000, fees: 533 });
+  let requests = mockResponses(member, { reference }, payment, true);
+  assert.equal((await invoke(checkout, recover, auth)).body.settled, true);
+  assert.equal(requests[3].body.p_amount, 35000);
+  requests = mockResponses(payment, true);
+  assert.equal((await notify()).code, 200);
+  assert.equal(requests[1].body.p_amount, 35000);
+});
+
+test("gross charges require exact requested price and matching itemized fees", async () => {
+  for (const fields of [
+    { amount: 35533, fees: 533 },
+    { amount: 35533, requested_amount: 35000, fees: 532 },
+    { amount: 35000, requested_amount: 34500, fees: 500 },
+    { amount: 34999, requested_amount: 35000, fees: -1 },
+    { amount: 35533, requested_amount: 35000, fees: "533" },
+  ]) {
+    const requests = mockResponses({ status: true, data: { ...charge, ...fields } });
+    assert.equal((await notify()).code, 400);
+    assert.equal(requests.length, 1);
+  }
 });
