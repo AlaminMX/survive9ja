@@ -74,7 +74,7 @@ export default async function handler(request, response) {
     const checkout = await paystack(settings, "/transaction/initialize", {
       email: user.email,
       amount: payment.amount,
-      bearer: "account",
+      // Customer fee passing is configured in Paystack. Never add a second fee here.
       currency: "NGN",
       reference: payment.reference,
       callback_url: callback.href,

@@ -107,7 +107,7 @@ test("certificate checkout initializes ₦350 with a canonical callback", async 
       url: paystack + "initialize",
       authorization: "Bearer " + secret,
       body: {
-        email: member.email, amount, bearer: "account", currency: "NGN", reference,
+        email: member.email, amount, currency: "NGN", reference,
         callback_url: "https://www.survive9ja.com.ng/profile/certificate?checkout=1",
       },
     },

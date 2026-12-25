@@ -1,4 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
+// A link may be opened on another device without Vercel team access.
+export const authOrigin = import.meta.env.DEV ? window.location.origin : "https://www.survive9ja.com.ng";
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 // Capture the email callback before Supabase consumes its URL fragment.

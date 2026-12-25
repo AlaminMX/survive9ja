@@ -19,7 +19,7 @@ Open http://localhost:4173. Vite development with no Supabase settings shows lab
 
 1. Create a Supabase project and run the SQL files in order, as the project owner, in the Supabase SQL editor. Start with `202611180001_accounts.sql`, then apply `202611180002_square.sql`, `202611180003_moderation.sql`, and `202611180004_diaries.sql`. Each file is transactional and can be rerun after its prerequisites. To replay the full set, run it in numeric order. Keep the private schema out of the exposed Data API schemas.
 2. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` to your project URL and `VITE_SUPABASE_ANON_KEY` to your public anon key. Restart Vite after editing these values. Service-role keys, SMTP credentials and OAuth secrets belong in the relevant provider settings.
-3. In Supabase Authentication URL Configuration, set **Site URL** to the canonical Vercel origin. Add `/auth`, `/reset-password`, and the legacy `/auth?reset=1` for that origin to **Redirect URLs**. Add the equivalent local URLs for testing. Add these same paths for each preview hostname you intend to test. Use the exact scheme and hostname for each deployment.
+3. In Supabase Authentication URL Configuration, set **Site URL** to `https://www.survive9ja.com.ng`. Never use a protected deployment alias. Add `/auth`, `/onboarding`, `/reset-password`, and the legacy `/auth?reset=1` for that origin to **Redirect URLs**. Add the equivalent local URLs for testing. Add these same paths for each preview hostname you intend to test. Use the exact scheme and hostname for each deployment.
 4. Enable the Email provider and **Confirm email**. Keep the confirmation and password recovery templates wired to `{{ .ConfirmationURL }}`. Set up SMTP for the pilot and verify mail delivery before inviting members.
 5. In Google Cloud, create a web OAuth client and register `https://<project-ref>.supabase.co/auth/v1/callback` as its authorised redirect URI. In Supabase Authentication Providers, enable Google and enter that client ID and secret. Configure the Google consent screen and add pilot test users if the app is in testing mode.
 6. Import the source into Vercel using the Vite preset. Set both public Vite variables in the desired environments, build with `npm run build`, and publish `dist`. `vercel.json` rewrites deep links to the SPA. Confirm `/auth`, `/diaries` and a public profile open directly on the final deployment URL.
@@ -176,8 +176,8 @@ In Google Auth Platform, set the Audience to External for public use, publish th
 
 ### Certificate payment recovery
 
-The certificate price is 35000 kobo. Keep customer fee passing disabled in
-Paystack so the final amount stays ₦350. For earlier checkouts, verification
+The certificate price is 35000 kobo. Keep customer fee passing enabled in
+Paystack. Do not add another fee to the initialization amount. Verification
 can exclude an itemized customer fee only if Paystack independently confirms
 the exact requested amount and difference. A signed webhook and a member
 opening the certificate page use the same idempotent settlement routine.

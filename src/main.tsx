@@ -55,7 +55,7 @@ import {
   type Kind,
   type Profile,
 } from "./data";
-import { authCallback, db, googleSignInEnabled, message, preview, rpc } from "./api";
+import { authCallback, authOrigin, db, googleSignInEnabled, message, preview, rpc } from "./api";
 import { validateProfile, type ProfileFields } from "./profile-validation";
 import { examples } from "./examples";
 import { AvatarEditor, uploadAvatar, type AvatarChange } from "./avatar";
@@ -1250,7 +1250,7 @@ function Auth() {
         : "",
   );
   const next = authState?.next;
-  const confirmationTarget = window.location.origin + "/onboarding";
+  const confirmationTarget = authOrigin + "/onboarding";
   const credentials = mode === "login" || mode === "register";
   const forgot = mode === "forgot";
 
@@ -1279,7 +1279,7 @@ function Auth() {
       if (!credentials) {
         const result = forgot
           ? await db.auth.resetPasswordForEmail(destination, {
-              redirectTo: window.location.origin + resetPath,
+              redirectTo: authOrigin + resetPath,
             })
           : await db.auth.resend({
               type: "signup", email: destination,
