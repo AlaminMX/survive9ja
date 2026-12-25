@@ -77,7 +77,7 @@ export async function paystack(config, url, body) {
       payload.status === false && /^transaction(?: reference)? not found[.]?$/i.test(payload.message))
     return null;
   if (!response.ok || payload.status !== true || !payload.data)
-    throw Object.assign(Error("Paystack request failed."), { httpStatus: response.status });
+    throw Error("Paystack request failed.");
   return payload.data;
 }
 
@@ -121,7 +121,7 @@ export async function recoverCertificate(settings, attempt, email) {
   return { settled: await settleCharge(settings, reference, charge), reference };
 }
 
-export async function settleCharge(settings, reference, charge) {
+async function settleCharge(settings, reference, charge) {
   if (
     charge?.status !== "success" ||
     charge.reference !== reference ||
@@ -134,6 +134,6 @@ export async function settleCharge(settings, reference, charge) {
     p_amount: certificatePrice,
     p_currency: charge.currency,
   });
-  if (result.error) throw Object.assign(Error("Payment settlement unavailable."), { dbCode: result.error.code });
+  if (result.error) throw Error("Payment settlement unavailable.");
   return result.data === true;
 }

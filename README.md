@@ -170,13 +170,14 @@ For faster delivery, enable Supabase Realtime for the per-account `dm_changes` s
 
 ### Google sign-in
 
-Use a Google Web application OAuth client. Register the exact origin `https://www.survive9ja.com.ng`. Set the public web client ID in Vercel Production as `VITE_GOOGLE_CLIENT_ID` and use the matching client ID in Supabase. Keep the client secret only in Supabase. Google Identity Services signs in from the site using a nonce and a Google ID token. The same-tab fallback uses the Supabase callback registered in Google Cloud and requires `https://www.survive9ja.com.ng/auth` in Supabase Redirect URLs. Both paths send new members to onboarding and returning members to their profile or requested page.
+Use a Google Web application OAuth client. Register the exact origin `https://www.survive9ja.com.ng`. After Google has allowed the origin, set VITE_GOOGLE_POPUP=true and set the public web client ID in Vercel Production as `VITE_GOOGLE_CLIENT_ID` and use the matching client ID in Supabase. Keep the client secret only in Supabase. Google Identity Services signs in from the site using a nonce and a Google ID token. The same-tab fallback uses the Supabase callback registered in Google Cloud and requires `https://www.survive9ja.com.ng/auth` in Supabase Redirect URLs. Both paths send new members to onboarding and returning members to their profile or requested page.
 
 In Google Auth Platform, set the Audience to External for public use, publish the app, configure the Survive9ja name and logo under Branding, and check Verification Center. Google controls which name and domain it displays.
 
-For a reported certificate charge, operators can POST a JSON object containing
-only the checkout reference to /api/paystack/reconcile with a Bearer token
-matching the server-only PAYMENT_RECONCILE_SECRET (at least 32 random bytes).
-Leave it unset to disable. Rotate after incident response. This endpoint only
-rechecks Paystack and runs normal idempotent settlement for the original owner.
-Never put operator credentials in the client or share them with customers.
+### Certificate payment recovery
+
+The certificate price is 35000 kobo. Keep customer fee passing disabled in
+Paystack so the final amount stays ₦350. For earlier checkouts, verification
+can exclude an itemized customer fee only if Paystack independently confirms
+the exact requested amount and difference. A signed webhook and a member
+opening the certificate page use the same idempotent settlement routine.
