@@ -76,3 +76,30 @@ export async function paystack(config, url, body) {
     throw Error("Paystack request failed.");
   return payload.data;
 }
+
+export function validReference(reference) {
+  return typeof reference === "string" &&
+    /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(reference);
+}
+
+// A browser return and a signed event can race. Both settle the original
+// database owner through the same row-locked, idempotent function.
+export async function verifyCertificate(settings, reference, email) {
+  if (!validReference(reference)) return false;
+  const charge = await paystack(settings, "/transaction/verify/" + reference);
+  if (
+    charge.status !== "success" ||
+    charge.reference !== reference ||
+    charge.domain !== settings.mode ||
+    charge.currency !== "NGN" ||
+    charge.amount !== 35000 ||
+    (email && charge.customer?.email?.toLowerCase() !== email.toLowerCase())
+  ) return false;
+  const result = await supabase(settings).rpc("settle_paystack_payment", {
+    p_reference: reference,
+    p_amount: charge.amount,
+    p_currency: charge.currency,
+  });
+  if (result.error) throw Error("Payment settlement unavailable.");
+  return result.data === true;
+}

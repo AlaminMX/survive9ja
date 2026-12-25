@@ -3,32 +3,34 @@ import {
   paystack,
   readRaw,
   supabase,
+  verifyCertificate,
 } from "../../server/paystack.js";
 
 export const config = { api: { bodyParser: false } };
 
 export default async function handler(request, response) {
+  response.setHeader("Cache-Control", "no-store");
+  const settings = paymentConfig();
+  if (request.method === "GET")
+    return response.status(200).json({ enabled: Boolean(settings) });
   if (request.method !== "POST")
     return response.status(405).json({ error: "Method not allowed." });
-  const settings = paymentConfig();
   if (!settings)
     return response
       .status(503)
-      .json({ error: "Credit purchases are unavailable at the moment." });
+      .json({ error: "Payments are unavailable at the moment." });
   const token =
     request.headers.authorization?.match(/^Bearer ([\w.-]+)$/i)?.[1];
   if (!token)
-    return response.status(401).json({ error: "Sign in to buy credits." });
-  let pack;
+    return response.status(401).json({ error: "Sign in to pay." });
+  let pack, product, verify;
   try {
-    pack = JSON.parse(await readRaw(request)).pack;
+    ({ pack, product, verify } = JSON.parse(await readRaw(request)));
   } catch {
     return response.status(400).json({ error: "Invalid checkout request." });
   }
-  if (typeof pack !== "string" || !/^[a-z0-9_-]{1,30}$/.test(pack))
-    return response
-      .status(400)
-      .json({ error: "Choose an available credit pack." });
+  if (product !== "certificate" || pack !== undefined)
+    return response.status(400).json({ error: "Choose a Certificate of Survival." });
   try {
     const client = supabase(settings, token);
     const {
@@ -39,16 +41,21 @@ export default async function handler(request, response) {
       return response
         .status(401)
         .json({ error: "Sign in with a confirmed email address." });
-    const { data: payment, error } = await client.rpc("start_credit_payment", {
-      p_pack: pack,
-    });
-    if (error || !payment)
+    if (verify !== undefined) {
+      const settled = await verifyCertificate(settings, verify, user.email);
+      return response.status(200).json({ settled });
+    }
+    const { data: payment, error } = await client.rpc("start_certificate_payment");
+    if (error || payment?.amount !== 35000 || !payment.reference)
       return response
         .status(400)
         .json({ error: error?.message || "Checkout couldn’t start." });
     const origin =
-      process.env.SURVIVE9JA_SITE_URL || "https://survive9ja.vercel.app";
-    const callback = new URL("/credits?checkout=1", origin);
+      process.env.SURVIVE9JA_SITE_URL || "https://www.survive9ja.com.ng";
+    const callback = new URL(
+      "/profile/certificate?checkout=1",
+      origin,
+    );
     if (callback.protocol !== "https:") throw Error("Invalid checkout origin.");
     const checkout = await paystack(settings, "/transaction/initialize", {
       email: user.email,

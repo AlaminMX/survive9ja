@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CertificateFormat } from "./certificate-download";
 import { Link } from "react-router-dom";
 import { message, rpc } from "./api";
+import { useCertificateCheckout } from "./checkout";
 import { profilePath } from "./profile-navigation";
 import "./profile-certificate.css";
 
@@ -20,6 +21,7 @@ export function ProfileCertificate() {
   const [attempt, setAttempt] = useState(0);
   const [downloading, setDownloading] = useState<CertificateFormat>();
   const [downloadError, setDownloadError] = useState("");
+  const checkout = useCertificateCheckout(Boolean(access && !access.holder));
   const paper = useRef<HTMLDivElement>(null);
 
   async function download(format: CertificateFormat) {
@@ -46,6 +48,12 @@ export function ProfileCertificate() {
     return () => { current = false; };
   }, [attempt]);
 
+  useEffect(() => {
+    if (!checkout.returned || !access || access.holder || attempt >= 6 || error) return;
+    const timer = window.setTimeout(() => setAttempt(value => value + 1), 4000);
+    return () => window.clearTimeout(timer);
+  }, [access, attempt, checkout.returned, error]);
+
   return (
     <section className="narrow feature-page profile-certificate-page">
       <Link className="back" to={profilePath}>← Back to profile</Link>
@@ -63,8 +71,30 @@ export function ProfileCertificate() {
       ) : !access.holder ? (
         <div className="community-call">
           <h2>Acquire your certificate</h2>
-          <p>₦{(access.price_kobo / 100).toLocaleString("en-NG")} per certificate</p>
-          <p>Certificate payments are coming soon.</p>
+          <p>₦{(access.price_kobo / 100).toLocaleString("en-NG")} once for this account</p>
+          {checkout.returned ? (
+            <>
+              <p role="status">Your certificate will appear once payment is verified. If you’ve paid, please wait and refresh instead of paying again.</p>
+              <button className="button secondary" onClick={() => {
+                setAccess(undefined);
+                setAttempt((value) => value + 1);
+              }}>Refresh certificate</button>
+            </>
+          ) : checkout.status ? (
+            <p role="status">{checkout.status}</p>
+          ) : (
+            <>
+              <p>Paystack receives your email, payment reference and amount to process the payment. You can download your certificate again for free.</p>
+              <button
+                className="button primary"
+                disabled={checkout.busy}
+                onClick={() => void checkout.buy()}
+              >
+                {checkout.busy ? "Opening Paystack…" : "Pay with Paystack"}
+              </button>
+              {checkout.error && <p className="notice error" role="alert">{checkout.error}</p>}
+            </>
+          )}
         </div>
       ) : !access.serial || !access.issued_on ? (
         <p className="notice" role="status">Certificate numbering is being set up. Please try again shortly.</p>
@@ -122,9 +152,9 @@ export function ProfileCertificate() {
                   <p>Director-General, Survival Affairs<br /><em>(acting, since forever)</em></p>
                 </div>
                 <div className="certificate-stamp"><small>Survive9ja</small><strong>Still<br />Alive</strong><small>No refunds</small></div>
-                <a className="certificate-imprint" href="https://survive9ja.vercel.app/profile/certificate">
+                <a className="certificate-imprint" href="https://www.survive9ja.com.ng/profile/certificate">
                   <img src="/certificate-profile-qr.png" alt="Scan to open your certificate page" />
-                  <span>survive9ja.vercel.app/profile/certificate</span>
+                  <span>www.survive9ja.com.ng/profile/certificate</span>
                 </a>
               </div>
               <div className="certificate-footer">

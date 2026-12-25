@@ -1,6 +1,6 @@
 import { shareDetails } from "../src/share-details.js";
 
-const site = "https://survive9ja.vercel.app";
+const site = "https://www.survive9ja.com.ng";
 const image = site + "/survive9ja-social.jpg";
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 

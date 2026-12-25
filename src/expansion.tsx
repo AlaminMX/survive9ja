@@ -721,46 +721,13 @@ export function ManageBusiness() {
 type Wallet = {
   balance: number;
   activity: { id: number; delta: number; reason: string; created_at: string }[];
-  packs: { id: string; credits: number; amount_kobo: number }[];
 };
-const naira = new Intl.NumberFormat("en-NG", {
-  style: "currency",
-  currency: "NGN",
-});
 export function CreditDesk() {
   const result = useRemote<Wallet>("credit_wallet");
   const action = useAction();
-  const returned = new URLSearchParams(window.location.search).has("checkout");
-  async function buy(pack: string) {
-    const { data } = await db!.auth.getSession();
-    if (!data.session) throw Error("Sign in to buy credits.");
-    const response = await fetch("/api/paystack/checkout", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${data.session.access_token}`,
-      },
-      body: JSON.stringify({ pack }),
-    });
-    const body = (await response.json()) as { url?: string; error?: string };
-    if (!response.ok || !body.url)
-      throw Error(body.error || "Checkout is unavailable.");
-    const destination = new URL(body.url);
-    if (destination.origin !== "https://checkout.paystack.com")
-      throw Error("Invalid checkout destination.");
-    window.location.assign(destination.href);
-  }
   return (
     <Panel title="Credit Book">
-      <p>Credits buy optional promotion. A 24-hour boost costs one credit.</p>
-      {returned && (
-        <p className="notice">
-          Credits appear after payment is verified.{" "}
-          <button className="text-button" onClick={result.reload}>
-            Refresh balance
-          </button>
-        </p>
-      )}
+      <p>Earn a free credit through participation and use it for a 24-hour boost.</p>
       <Feedback error={action.error || result.error} info={action.info} />
       {result.data && (
         <>
@@ -777,22 +744,6 @@ export function CreditDesk() {
           >
             Claim Survival participation credit
           </button>
-          <h2>Credit packs</h2>
-          {!result.data.packs.length && (
-            <p>Credit purchases are unavailable at the moment.</p>
-          )}
-          <div className="item-actions">
-            {result.data.packs.map((pack) => (
-              <button
-                className="button primary"
-                key={pack.id}
-                disabled={action.busy}
-                onClick={() => void action.run(() => buy(pack.id))}
-              >
-                {pack.credits} credits · {naira.format(pack.amount_kobo / 100)}
-              </button>
-            ))}
-          </div>
           <h2>Recent activity</h2>
           {!result.data.activity.length && (
             <p>Your credit activity will appear here.</p>
