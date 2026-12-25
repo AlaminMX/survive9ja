@@ -71,13 +71,13 @@ export async function paystack(config, url, body) {
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(9000),
   });
-  const payload = await response.json();
+  const payload = await response.json().catch(() => ({}));
   // Only an explicit provider response can release a missing initialization.
   if (url.startsWith("/transaction/verify/") && [400, 404].includes(response.status) &&
       payload.status === false && /^transaction(?: reference)? not found[.]?$/i.test(payload.message))
     return null;
   if (!response.ok || payload.status !== true || !payload.data)
-    throw Error("Paystack request failed.");
+    throw Object.assign(Error("Paystack request failed."), { httpStatus: response.status });
   return payload.data;
 }
 
@@ -110,7 +110,7 @@ export async function recoverCertificate(settings, attempt, email) {
   return { settled: await settleCharge(settings, reference, charge), reference };
 }
 
-async function settleCharge(settings, reference, charge) {
+export async function settleCharge(settings, reference, charge) {
   if (
     charge?.status !== "success" ||
     charge.reference !== reference ||
@@ -123,6 +123,6 @@ async function settleCharge(settings, reference, charge) {
     p_amount: charge.amount,
     p_currency: charge.currency,
   });
-  if (result.error) throw Error("Payment settlement unavailable.");
+  if (result.error) throw Object.assign(Error("Payment settlement unavailable."), { dbCode: result.error.code });
   return result.data === true;
 }

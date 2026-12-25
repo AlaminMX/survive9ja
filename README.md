@@ -167,3 +167,16 @@ For faster delivery, enable Supabase Realtime for the per-account `dm_changes` s
 4. Before any schema push, compare the linked project's migration ledger with local files. Some early SQL was applied outside the CLI. Verify the objects and contents before reconciling historic entries. Never replay an existing schema solely because the ledger lacks an entry.
 5. Verify signup, confirmation and recovery with a mailbox you control. Check inbox and spam delivery, the sender and final redirect domain. Never include raw confirmation URLs or tokens in issue reports. Confirm the new password works and a second user cannot see private support requests.
 6. The availability workflow is read-only. Verify failed-run notifications in GitHub and investigate an outage through Vercel runtime logs and Supabase health. On rollback keep the server-side MFA and settlement checks. Older clients might not understand the new policy version or MFA prompt, so prefer a forward fix for those pages.
+
+### Google sign-in
+
+Use a Google Web application OAuth client. Register the exact origin `https://www.survive9ja.com.ng`. Set the public web client ID in Vercel Production as `VITE_GOOGLE_CLIENT_ID` and use the matching client ID in Supabase. Keep the client secret only in Supabase. Google Identity Services signs in from the site using a nonce and a Google ID token. The same-tab fallback uses the Supabase callback registered in Google Cloud and requires `https://www.survive9ja.com.ng/auth` in Supabase Redirect URLs. Both paths send new members to onboarding and returning members to their profile or requested page.
+
+In Google Auth Platform, set the Audience to External for public use, publish the app, configure the Survive9ja name and logo under Branding, and check Verification Center. Google controls which name and domain it displays.
+
+For a reported certificate charge, operators can POST a JSON object containing
+only the checkout reference to /api/paystack/reconcile with a Bearer token
+matching the server-only PAYMENT_RECONCILE_SECRET (at least 32 random bytes).
+Leave it unset to disable. Rotate after incident response. This endpoint only
+rechecks Paystack and runs normal idempotent settlement for the original owner.
+Never put operator credentials in the client or share them with customers.

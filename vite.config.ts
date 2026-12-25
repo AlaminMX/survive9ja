@@ -17,6 +17,7 @@ function isPublicKey(key: string | undefined) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), [
     "VITE_SUPABASE_",
+    "VITE_GOOGLE_CLIENT_ID",
     "NEXT_PUBLIC_SUPABASE_",
     "SUPABASE_",
   ]);
@@ -46,6 +47,10 @@ export default defineConfig(({ mode }) => {
     // Only the validated public configuration below should reach the browser.
     envPrefix: [],
     define: {
+      "import.meta.env.VITE_GOOGLE_CLIENT_ID": JSON.stringify(
+        /^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(env.VITE_GOOGLE_CLIENT_ID ?? "")
+          ? env.VITE_GOOGLE_CLIENT_ID : "",
+      ),
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(url?.trim() ?? ""),
       "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(
         key?.trim() ?? "",

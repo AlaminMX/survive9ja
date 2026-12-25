@@ -8,6 +8,7 @@ type Payment = {
   settled?: boolean;
   url?: string;
   error?: string;
+  temporary?: boolean;
 };
 
 async function requestCheckout(verify: boolean): Promise<Payment> {
@@ -24,7 +25,7 @@ async function requestCheckout(verify: boolean): Promise<Payment> {
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || !body)
-    return { reference: body?.reference, error: body?.error || "Couldn’t check payment. Please try again." };
+    return { temporary: response.status >= 500, reference: body?.reference, error: body?.error || "Couldn’t check payment. Please try again." };
   return body;
 }
 
@@ -42,12 +43,17 @@ export function useCertificateCheckout(active: boolean) {
       try {
         const result = await requestCheckout(true);
         if (!current) return;
-        setPayment(result);
-        // Re-read after closing an attempt. Older checkouts may also be open.
-        if (result.retry || (!result.ready && !result.settled && !result.error && remaining-- > 0))
+        // Retry verification only. Never initialize another payment on a timeout.
+        if (!result.ready && !result.settled && (!result.error || result.temporary) && remaining-- > 0) {
+          setPayment(previous => ({ reference: result.reference || previous.reference }));
           timer = window.setTimeout(recover, result.retry ? 500 : 5000);
+          return;
+        }
+        setPayment(result);
       } catch (reason) {
-        if (current) setPayment(previous => ({ reference: previous.reference, error: message(reason) }));
+        if (!current) return;
+        if (remaining-- > 0) timer = window.setTimeout(recover, 5000);
+        else setPayment(previous => ({ reference: previous.reference, error: message(reason) }));
       }
     }
     void recover();
