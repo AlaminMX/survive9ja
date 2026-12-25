@@ -86,7 +86,11 @@ import {
   SurvivalVote,
 } from "./expansion";
 import { profilePath, profileReturn } from "./profile-navigation";
+import { policyVersion, Privacy, Terms } from "./policies";
 import { ProfileCertificate } from "./profile-certificate";
+import { AdminMfa } from "./admin-mfa";
+import { SupportPage } from "./support";
+import { checkNewPassword } from "./password-check";
 import { AdminDashboard } from "./admin";
 import { People, ProfileConnections } from "./people";
 import { MessageModeration, Messages, MessagesLink, useMessageUnread, useMessageUpdates } from "./messages";
@@ -98,9 +102,14 @@ const resetPath = "/reset-password";
 const recoveryKey = "survive9ja-recovery-account";
 const entryPath = (entry: Entry) =>
   `/${entry.kind === "diary" ? "diary" : "post"}/${entry.id}`;
+type AccountProfile = Profile & { terms_version?: string; privacy_version?: string };
+function needsPolicyReview(profile: AccountProfile | null) {
+  return Boolean(profile?.completed_at &&
+    (profile.terms_version !== policyVersion || profile.privacy_version !== policyVersion));
+}
 const Account = createContext<{
   session: Session | null;
-  profile: Profile | null;
+  profile: AccountProfile | null;
   loading: boolean;
   refresh: () => Promise<void>;
   error: string;
@@ -116,13 +125,15 @@ function useAccount() {
 }
 function AccountProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [challenge, setChallenge] = useState<string>();
+  const location = useLocation();
+  const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [loading, setLoading] = useState(Boolean(db));
   const [error, setError] = useState("");
   async function refresh() {
     setError("");
     try {
-      setProfile(await rpc<Profile | null>("my_profile"));
+      setProfile(await rpc<AccountProfile | null>("my_profile"));
     } catch (e) {
       setError(message(e));
     }
@@ -142,6 +153,7 @@ function AccountProvider({ children }: { children: ReactNode }) {
       const current = ++sequence;
       setError("");
       if (!value) {
+        setChallenge(undefined);
         setProfile(null);
         setLoading(false);
         return;
@@ -149,10 +161,11 @@ function AccountProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       setTimeout(() => {
         if (!active || current !== sequence) return;
-        void rpc<Profile | null>("my_profile")
-          .then((p) => {
+        void Promise.all([rpc<AccountProfile | null>("my_profile"), rpc<string | null>("admin_access")])
+          .then(([p, role]) => {
             if (active && current === sequence) {
               setError("");
+              setChallenge(role === "admin_mfa" ? value.user.id : undefined);
               setProfile(p);
             }
           })
@@ -171,7 +184,8 @@ function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
   return (
     <Account.Provider value={{ session, profile, loading, refresh, error }}>
-      {children}
+      {session && challenge === session.user.id && location.pathname !== resetPath &&
+        authCallback.type !== "recovery" ? <main id="main"><AdminMfa key={session.user.id} /></main> : children}
     </Account.Provider>
   );
 }
@@ -276,6 +290,7 @@ function Shell() {
       </header>
       <main id="main" tabIndex={-1}>
         <Routes>
+          <Route path="/support" element={<SupportPage key={session?.user.id} member={Boolean(session && profile?.completed_at)} />} />
           <Route path="/messages" element={<Require>{session && <Messages key={session.user.id} revision={messageRevision} />}</Require>} />
           <Route path="/messages/:id" element={<Require>{session && <Messages key={session.user.id} revision={messageRevision} />}</Require>} />
           <Route path="/messages/new/:username" element={<Require>{session && <Messages key={session.user.id} revision={messageRevision} />}</Require>} />
@@ -656,6 +671,7 @@ function SectionLinks() {
       <Link to="/guidelines">Guidelines</Link>
       <Link to="/terms">Terms</Link>
       <Link to="/privacy">Privacy</Link>
+      <Link to="/support">Support</Link>
       <span>© {new Date().getFullYear()} Survive9ja</span>
     </div>
   );
@@ -1127,7 +1143,7 @@ function PasswordField({
           name="password"
           type={visible ? "text" : "password"}
           autoComplete={existing ? "current-password" : "new-password"}
-          minLength={existing ? undefined : 8}
+          minLength={existing ? undefined : 12}
           aria-describedby={existing ? undefined : "password-length"}
           required
         />
@@ -1165,7 +1181,7 @@ function PasswordField({
         </button>
       </div>
       {!existing && (
-        <small id="password-length">Use at least 8 characters.</small>
+        <small id="password-length">Use at least 12 characters. Choose a unique password.</small>
       )}
     </div>
   );
@@ -1193,6 +1209,7 @@ function ResetPassword() {
           setError("");
           setBusy(true);
           try {
+            await checkNewPassword(password);
             const { error: failure } = await db.auth.updateUser({ password });
             if (failure) throw failure;
             sessionStorage.removeItem(recoveryKey);
@@ -1231,7 +1248,6 @@ function Auth() {
   );
   const [busy, setBusy] = useState(false);
   const [accountEmail, setAccountEmail] = useState("");
-  const [existingAccount, setExistingAccount] = useState(false);
   const [error, setError] = useState(() =>
     confirmationFailed
       ? "This confirmation link expired or was already used. Request a fresh link below, or sign in if you already confirmed your email."
@@ -1248,7 +1264,6 @@ function Auth() {
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
     setBusy(true);
-    setExistingAccount(false);
     setError("");
     setInfo("");
     try {
@@ -1271,21 +1286,14 @@ function Auth() {
           "If an account exists for this address, check your inbox for a reset link.",
         );
       } else if (mode === "register") {
+        await checkNewPassword(password);
         const result = await db.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: confirmationTarget },
         });
-        const duplicate =
-          result.error?.code === "user_already_exists" ||
-          result.error?.code === "email_exists" ||
-          (!result.error && !result.data.session && result.data.user?.identities?.length === 0);
-        if (duplicate) {
-          setExistingAccount(true);
-          setError("This email address is already tied to a Survive9ja account. Sign in or reset your password.");
-          return;
-        }
-        if (result.error) throw result.error;
+        if (result.error && !["user_already_exists", "email_exists"].includes(result.error.code ?? ""))
+          throw result.error;
         setInfo(
           "Check your inbox and spam folder for a confirmation link. If you already have an account, sign in. If you’re still waiting on a link, use Resend confirmation.",
         );
@@ -1355,10 +1363,7 @@ function Auth() {
               value={accountEmail}
               onChange={(event) => {
                 setAccountEmail(event.target.value);
-                if (existingAccount) {
-                  setExistingAccount(false);
-                  setError("");
-                }
+                setError("");
               }}
               required
             />
@@ -1435,7 +1440,7 @@ function Auth() {
           </>
         ) : (
           <>
-            {mode === "register" && !existingAccount && (info || error) && (
+            {mode === "register" && (info || error) && (
               <button
                 type="button"
                 disabled={busy}
@@ -1448,10 +1453,9 @@ function Auth() {
                 Resend confirmation
               </button>
             )}
-            {mode === "register" && existingAccount && (
+            {mode === "register" && (info || error) && (
               <button type="button" onClick={() => {
                 setMode("forgot");
-                setExistingAccount(false);
                 setError("");
                 setInfo("");
               }}>Reset password</button>
@@ -1459,7 +1463,6 @@ function Auth() {
             <button
               onClick={() => {
                 setMode("login");
-                setExistingAccount(false);
                 setError("");
                 setInfo("");
               }}
@@ -1610,8 +1613,8 @@ function ProfileForm({ onboarding }: { onboarding: boolean }) {
         p_bio: fields.bio.trim() || null,
         p_abroad: form.has("abroad"),
         p_avatar: avatarUrl,
-        p_terms: fields.accept ? "draft-1" : null,
-        p_privacy: fields.accept ? "draft-1" : null,
+        p_terms: fields.accept ? policyVersion : null,
+        p_privacy: fields.accept ? policyVersion : null,
       });
       await refresh();
       navigate(
@@ -1773,26 +1776,27 @@ function ProfileForm({ onboarding }: { onboarding: boolean }) {
           />
           Show a public Based abroad badge
         </label>
-        {onboarding && (
+        {(onboarding || needsPolicyReview(profile)) && (
           <div>
+            {!onboarding && <p>Review our updated policies. You can save profile changes without accepting an update.</p>}
             <label className="check">
               <input
                 {...fieldProps("accept")}
                 type="checkbox"
                 checked={fields.accept}
                 onChange={(e) => update("accept", e.target.checked)}
-                required
+                required={onboarding}
               />
               <span>
-                I accept the draft{" "}
+                I accept the{" "}
                 <Link to="/terms" target="_blank">
                   Terms
                 </Link>{" "}
-                and{" "}
+                and acknowledge the{" "}
                 <Link to="/privacy" target="_blank">
                   Privacy Policy
                 </Link>{" "}
-                (draft-1).
+                (version 1).
               </span>
             </label>
             {fieldError("accept")}
@@ -2026,6 +2030,12 @@ function ProfileOverview({ own = false }: { own?: boolean }) {
           <PublicBadge key={profile.username} username={profile.username} fromProfile={source} />
         </div>
       </header>
+      {own && needsPolicyReview(account.profile) && (
+        <p className="notice">
+          We updated our Terms and Privacy Policy to cover certificates and payments.{" "}
+          <Link to={settings}>Review the update in Edit profile</Link>.
+        </p>
+      )}
       {owner && (
         <section className="profile-activity" aria-labelledby="profile-certificate-title">
           <h2 id="profile-certificate-title">Certificate of Survival</h2>
@@ -2088,36 +2098,7 @@ function Legal({ page }: { page: string }) {
         : "Community guidelines";
   return (
     <Narrow title={title} back="/">
-      {page !== "guidelines" && (
-        <Status info="Draft legal copy · version draft-1" />
-      )}
-      {page === "terms" ? (
-        <>
-          <p>
-            Survive9ja is a free community for conversations and stories about
-            life in Nigeria. You keep ownership of your contributions and allow
-            Survive9ja to display them in the community.
-          </p>
-          <p>
-            Follow the community guidelines. Moderators may hide content or
-            restrict accounts to protect participants.
-          </p>
-          <Link to="/guidelines">Read the community guidelines</Link>
-        </>
-      ) : page === "privacy" ? (
-        <>
-          <p>
-            Your email and sign-in information are used for account access. Your
-            completed profile, including the location and badge you choose, is
-            public. Report details and moderation records are restricted.
-          </p>
-          <p>
-            Named posts and replies link to your public profile. Where anonymous
-            publication is supported, authorised moderators can identify the
-            diary author for safety.
-          </p>
-        </>
-      ) : (
+      {page === "terms" ? <Terms /> : page === "privacy" ? <Privacy /> : (
         <>
           <p>
             Discuss ideas with care, especially when people disagree. Share what

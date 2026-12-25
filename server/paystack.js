@@ -72,7 +72,11 @@ export async function paystack(config, url, body) {
     signal: AbortSignal.timeout(9000),
   });
   const payload = await response.json();
-  if (!response.ok || payload.status !== true)
+  // Only an explicit provider response can release a missing initialization.
+  if (url.startsWith("/transaction/verify/") && [400, 404].includes(response.status) &&
+      payload.status === false && /^transaction(?: reference)? not found[.]?$/i.test(payload.message))
+    return null;
+  if (!response.ok || payload.status !== true || !payload.data)
     throw Error("Paystack request failed.");
   return payload.data;
 }
@@ -84,16 +88,35 @@ export function validReference(reference) {
 
 // A browser return and a signed event can race. Both settle the original
 // database owner through the same row-locked, idempotent function.
-export async function verifyCertificate(settings, reference, email) {
+export async function verifyCertificate(settings, reference) {
   if (!validReference(reference)) return false;
   const charge = await paystack(settings, "/transaction/verify/" + reference);
+  return settleCharge(settings, reference, charge);
+}
+
+export async function recoverCertificate(settings, attempt, email) {
+  const { reference } = attempt;
+  if (!validReference(reference)) throw Error("Invalid payment reference.");
+  const charge = await paystack(settings, "/transaction/verify/" + reference);
+  if (charge && (charge.reference !== reference || charge.domain !== settings.mode ||
+      charge.amount !== 35000 || charge.currency !== "NGN" ||
+      charge.customer?.email?.toLowerCase() !== email.toLowerCase()))
+    throw Error("Payment details do not match.");
+  if (attempt.can_close && (charge === null || ["failed", "abandoned"].includes(charge?.status))) {
+    const result = await supabase(settings).rpc("close_certificate_payment", { p_reference: reference });
+    if (result.error) throw Error("Unable to update payment.");
+    return { retry: result.data === true, reference };
+  }
+  return { settled: await settleCharge(settings, reference, charge), reference };
+}
+
+async function settleCharge(settings, reference, charge) {
   if (
-    charge.status !== "success" ||
+    charge?.status !== "success" ||
     charge.reference !== reference ||
     charge.domain !== settings.mode ||
     charge.currency !== "NGN" ||
-    charge.amount !== 35000 ||
-    (email && charge.customer?.email?.toLowerCase() !== email.toLowerCase())
+    charge.amount !== 35000
   ) return false;
   const result = await supabase(settings).rpc("settle_paystack_payment", {
     p_reference: reference,

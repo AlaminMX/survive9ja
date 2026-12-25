@@ -3,7 +3,8 @@ import {
   paystack,
   readRaw,
   supabase,
-  verifyCertificate,
+  recoverCertificate,
+  validReference,
 } from "../../server/paystack.js";
 
 export const config = { api: { bodyParser: false } };
@@ -31,6 +32,7 @@ export default async function handler(request, response) {
   }
   if (product !== "certificate" || pack !== undefined)
     return response.status(400).json({ error: "Choose a Certificate of Survival." });
+  let reference;
   try {
     const client = supabase(settings, token);
     const {
@@ -42,14 +44,26 @@ export default async function handler(request, response) {
         .status(401)
         .json({ error: "Sign in with a confirmed email address." });
     if (verify !== undefined) {
-      const settled = await verifyCertificate(settings, verify, user.email);
-      return response.status(200).json({ settled });
+      if (verify !== true && !validReference(verify))
+        return response.status(200).json({ settled: false });
+      const pending = await client.rpc("pending_certificate_payment");
+      if (pending.error || !pending.data) throw Error("Unable to check payments.");
+      if (pending.data.requires_mfa)
+        return response.status(403).json({ error: "Complete two-factor authentication in Admin for free certificate access." });
+      if (pending.data.settled) return response.status(200).json({ settled: true });
+      reference = pending.data.reference;
+      if (verify !== true && verify !== reference)
+        return response.status(200).json({ settled: false });
+      if (reference === null) return response.status(200).json({ ready: true });
+      const state = await recoverCertificate(settings, pending.data, user.email);
+      return response.status(200).json(state);
     }
     const { data: payment, error } = await client.rpc("start_certificate_payment");
     if (error || payment?.amount !== 35000 || !payment.reference)
       return response
         .status(400)
         .json({ error: error?.message || "Checkout couldn’t start." });
+    reference = payment.reference;
     const origin =
       process.env.SURVIVE9JA_SITE_URL || "https://www.survive9ja.com.ng";
     const callback = new URL(
@@ -74,6 +88,6 @@ export default async function handler(request, response) {
   } catch {
     return response
       .status(502)
-      .json({ error: "Checkout couldn’t start. Try again later." });
+      .json({ reference, error: "Couldn’t confirm the payment status. Check again before paying." });
   }
 }

@@ -41,7 +41,8 @@ function mockResponses(...responses) {
       authorization: request.headers.get("authorization"),
       body: request.body ? await request.json() : undefined,
     });
-    return Response.json(responses.shift());
+    const next = responses.shift();
+    return next instanceof Response ? next : Response.json(next);
   });
   return requests;
 }
@@ -158,13 +159,14 @@ test("verification outage allows Paystack to retry the event", async () => {
 test("return verifies the payer and settles without starting another checkout", async () => {
   const input = { product: "certificate", verify: reference };
   for (const email of ["other@example.com", member.email]) {
-    const requests = mockResponses(member, {
+    const requests = mockResponses(member, { reference }, {
       status: true, data: { ...charge, customer: { email } },
     }, true);
     const response = await invoke(checkout, input, auth);
-    assert.equal(response.body.settled, email === member.email);
-    assert.equal(requests[1].url, paystack + "verify/" + reference);
-    assert.equal(requests.length, email === member.email ? 3 : 2);
+    assert.equal(response.code, email === member.email ? 200 : 502);
+    assert.equal(Boolean(response.body.settled), email === member.email);
+    assert.equal(requests[2].url, paystack + "verify/" + reference);
+    assert.equal(requests.length, email === member.email ? 4 : 3);
   }
 });
 
@@ -173,4 +175,69 @@ test("invalid return cannot initialize or settle a payment", async () => {
   const response = await invoke(checkout, { product: "certificate", verify: "" }, auth);
   assert.equal(response.body.settled, false);
   assert.equal(requests.length, 1);
+});
+
+const recover = { product: "certificate", verify: true };
+const provider = status => ({ status: true, data: { ...charge, customer: member, status } });
+
+test("reopening checks only the authenticated user's outstanding checkout", async () => {
+  const requests = mockResponses(member, { reference }, provider("success"), true);
+  const result = await invoke(checkout, recover, auth);
+  assert.deepEqual(result.body, { settled: true, reference });
+  assert.deepEqual(requests[1], {
+    url: project + "/rest/v1/rpc/pending_certificate_payment",
+    authorization: auth.authorization, body: {},
+  });
+  assert.equal(requests[2].url, paystack + "verify/" + reference);
+  assert.equal(requests[3].url, project + "/rest/v1/rpc/settle_paystack_payment");
+});
+
+test("a foreign callback reference never reaches Paystack", async () => {
+  const requests = mockResponses(member, { reference });
+  const result = await invoke(checkout, { ...recover, verify: "0" + reference.slice(1) }, auth);
+  assert.deepEqual(result.body, { settled: false });
+  assert.equal(requests.length, 2);
+});
+
+test("no attempt permits checkout and an existing entitlement refreshes access", async () => {
+  for (const state of [{ reference: null }, { settled: true }]) {
+    const requests = mockResponses(member, state);
+    const result = await invoke(checkout, recover, auth);
+    assert.deepEqual(result.body, state.settled ? state : { ready: true });
+    assert.equal(requests.length, 2);
+  }
+});
+
+test("only confirmed failures, abandonment or an explicitly missing transaction allow release after grace", async () => {
+  for (const can_close of [false, true]) {
+    for (const response of [provider("failed"), provider("abandoned"),
+      Response.json({ status: false, message: "Transaction not found" }, { status: 404 })]) {
+      const requests = mockResponses(member, { reference, can_close }, response, true);
+      const result = await invoke(checkout, recover, auth);
+      assert.equal(Boolean(result.body.retry), can_close);
+      assert.equal(requests.length, can_close ? 4 : 3);
+      if (can_close) assert.deepEqual(requests[3], {
+        url: project + "/rest/v1/rpc/close_certificate_payment",
+        authorization: "Bearer service-key", body: { p_reference: reference },
+      });
+    }
+  }
+});
+
+test("ambiguous or pending payments stay blocked with a support reference", async () => {
+  for (const response of [provider("pending"), provider("processing"), { status: true, data: null }, { status: false }]) {
+    const requests = mockResponses(member, { reference, can_close: true }, response);
+    const result = await invoke(checkout, recover, auth);
+    assert.equal(result.body.reference, reference);
+    assert.ok(!result.body.ready && !result.body.retry && !result.body.settled);
+    assert.equal(requests.length, 3);
+  }
+});
+
+test("admin MFA instructions do not start checkout or assert an entitlement", async () => {
+  const requests = mockResponses(member, { requires_mfa: true });
+  const result = await invoke(checkout, recover, auth);
+  assert.equal(result.code, 403);
+  assert.match(result.body.error, /two-factor/);
+  assert.equal(requests.length, 2);
 });

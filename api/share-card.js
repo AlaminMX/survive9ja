@@ -81,7 +81,7 @@ export default async function handler(request, response) {
 <body>
 <h1>${title}</h1>
 <a href="${destination}">Open on Survive9ja</a>
-<script>if (location.pathname.startsWith("/share/") || location.pathname.startsWith("/api/")) location.replace(${JSON.stringify(destination)});</script>
+<script src="/share-redirect.js" defer></script>
 </body>
 </html>`);
 }
