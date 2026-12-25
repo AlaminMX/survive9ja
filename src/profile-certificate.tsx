@@ -49,10 +49,8 @@ export function ProfileCertificate() {
   }, [attempt]);
 
   useEffect(() => {
-    if (!checkout.returned || !access || access.holder || attempt >= 6 || error) return;
-    const timer = window.setTimeout(() => setAttempt(value => value + 1), 4000);
-    return () => window.clearTimeout(timer);
-  }, [access, attempt, checkout.returned, error]);
+    if (checkout.settled) setAttempt(value => value + 1);
+  }, [checkout.settled]);
 
   return (
     <section className="narrow feature-page profile-certificate-page">
@@ -72,16 +70,20 @@ export function ProfileCertificate() {
         <div className="community-call">
           <h2>Acquire your certificate</h2>
           <p>₦{(access.price_kobo / 100).toLocaleString("en-NG")} once for this account</p>
-          {checkout.returned ? (
+          {!checkout.ready ? (
             <>
-              <p role="status">Your certificate will appear once payment is verified. If you’ve paid, please wait and refresh instead of paying again.</p>
-              <button className="button secondary" onClick={() => {
-                setAccess(undefined);
-                setAttempt((value) => value + 1);
-              }}>Refresh certificate</button>
+              {checkout.error ? (
+                <p className="notice error" role="alert">{checkout.error}</p>
+              ) : (
+                <p role="status">{checkout.settled ? "Payment confirmed. Loading your certificate…"
+                  : checkout.reference ? "We’re checking your last payment. If you cancelled, check again after two minutes. If you were debited, don’t pay again."
+                  : "Checking payment availability…"}</p>
+              )}
+              {checkout.reference && <p style={{ overflowWrap: "anywhere" }}>Payment reference: {checkout.reference}</p>}
+              {(checkout.reference || checkout.error) && !checkout.settled && (
+                <button className="button secondary" onClick={checkout.refresh}>Check payment again</button>
+              )}
             </>
-          ) : checkout.status ? (
-            <p role="status">{checkout.status}</p>
           ) : (
             <>
               <p>Paystack receives your email, payment reference and amount to process the payment. You can download your certificate again for free.</p>
@@ -92,9 +94,9 @@ export function ProfileCertificate() {
               >
                 {checkout.busy ? "Opening Paystack…" : "Pay with Paystack"}
               </button>
-              {checkout.error && <p className="notice error" role="alert">{checkout.error}</p>}
             </>
           )}
+          <p>Already debited? <Link to="/support">Contact support</Link> with your payment reference before paying again.</p>
         </div>
       ) : !access.serial || !access.issued_on ? (
         <p className="notice" role="status">Certificate numbering is being set up. Please try again shortly.</p>

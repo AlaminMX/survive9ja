@@ -24,7 +24,7 @@ Open http://localhost:4173. Vite development with no Supabase settings shows lab
 5. In Google Cloud, create a web OAuth client and register `https://<project-ref>.supabase.co/auth/v1/callback` as its authorised redirect URI. In Supabase Authentication Providers, enable Google and enter that client ID and secret. Configure the Google consent screen and add pilot test users if the app is in testing mode.
 6. Import the source into Vercel using the Vite preset. Set both public Vite variables in the desired environments, build with `npm run build`, and publish `dist`. `vercel.json` rewrites deep links to the SPA. Confirm `/auth`, `/diaries` and a public profile open directly on the final deployment URL.
 
-Signup creates a private provisional profile. After email confirmation or Google sign-in, the member completes their profile and accepts both draft-1 policies. The legal pages are drafts and should be reviewed before launch.
+Signup creates a private provisional profile. After email confirmation or Google sign-in, the member completes their profile and accepts the v1 Terms and Privacy Policy. Existing members can review the updated policies in Edit profile.
 
 ### Grant moderator or admin access
 
@@ -72,7 +72,7 @@ Chromium captures are in `work/screenshots/`. The local SQL checks used PGlite a
 
 Apply the profile certificate migration before deploying the app. The certificate on **My profile** costs ₦350 through Paystack. Apply the numbering and paystack_certificates migrations in order. An administrator can open their own certificate without a payment record.
 
-To recognize the existing certificate payment for Nexel, sign in as the main administrator, open **Admin → Accounts**, search for the account and verify its identifying details, then choose **Record certificate payment** on that account. The record is tied to the account ID, and the audit log records the administrator who entered it. This records a manual settlement without initiating a Paystack charge.
+For a verified manual settlement, sign in as an administrator, open **Admin → Accounts**, confirm the payment and account details, then choose **Record certificate payment**. The record is tied to the account ID, and the audit log records the administrator who entered it. This records a manual settlement without initiating a Paystack charge.
 
 Apply the certificate numbering migration after the profile certificate migration. Eligible members receive a permanent serial and Lagos issue date the first time they open their certificate after numbering is enabled. Previously downloaded certificates did not record issuance dates, so they receive their serial on their first visit after the migration.
 
@@ -150,3 +150,11 @@ Audio is downloaded only on request. Deploy `play-gist-voice` in the same Supaba
 Apply the private text chat migration after people search and following. Mutual followers can start a chat. A one-way follower can send one request, and the recipient must accept it before either can send more. Declined requests stay closed. Either participant can block sending in the thread and report a received message. Moderators see the reported message and reason, and resolution is logged. Private messages are accessible only through participant-checked database functions.
 
 For faster delivery, enable Supabase Realtime for the per-account `dm_changes` signal table. The migration adds it to the standard publication when available. The signal contains no message content. The app also checks for updates every 20 seconds while visible.
+
+### Administrator and launch operations
+
+- Open `/admin` with the administrator account. Enrol a TOTP authenticator on a trusted device and store its backup securely. The database requires a verified factor and an AAL2 session before granting admin authority. If a device is lost, the project owner should verify identity before removing the factor through Supabase Authentication. Never share setup images, codes or service keys.
+- Check **Admin → Support** for requests and payments requiring review. Replies appear on the member’s `/support` page. Reconcile actual charges in Paystack before any refund. The checkout checks the account’s pending reference before allowing another attempt. Only a verified failed, abandoned or missing transaction can be closed after two minutes.
+- New passwords entered through the app require 12 characters and a Pwned Passwords range check. This protects the app forms. Enable provider-side leaked-password protection and minimum length in Supabase when supported. Confirm the Auth redirect allowlist and verify delivery with a dedicated mailbox.
+- **Survive9ja availability** checks public HTML, JavaScript and checkout configuration twice an hour on GitHub Actions. Enable failed-run notifications for the responsible account. These checks cannot confirm settlement or email delivery. Check Vercel runtime logs, Supabase health and the payment review queue during launch.
+- Keep database backups and Storage objects outside the public repository in encrypted private storage. Include both avatar and voice buckets. Test recovery on an isolated project. Never restore test data onto production.

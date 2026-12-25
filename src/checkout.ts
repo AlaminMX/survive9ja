@@ -1,84 +1,91 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { db, message } from "./api";
 
-const endpoint = "/api/paystack/checkout";
+type Payment = {
+  reference?: string;
+  ready?: boolean;
+  retry?: boolean;
+  settled?: boolean;
+  url?: string;
+  error?: string;
+};
 
-async function requestCheckout(verify?: string) {
+async function requestCheckout(verify: boolean): Promise<Payment> {
   const session = (await db?.auth.getSession())?.data.session;
-  if (!session) throw Error("Sign in to start checkout.");
-  return fetch(endpoint, {
+  if (!session) throw Error("Sign in to check your payment.");
+  const response = await fetch("/api/paystack/checkout", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: "Bearer " + session.access_token,
     },
-    body: JSON.stringify({ product: "certificate", verify }),
+    body: JSON.stringify({ product: "certificate", verify: verify || undefined }),
+    signal: AbortSignal.timeout(20000),
   });
-}
-
-async function startCheckout() {
-  const response = await requestCheckout();
   const body = await response.json().catch(() => null);
-  if (!response.ok || typeof body?.url !== "string")
-    throw Error(typeof body?.error === "string" ? body.error : "Checkout is unavailable. Try again later.");
-  const destination = new URL(body.url);
-  if (destination.origin !== "https://checkout.paystack.com")
-    throw Error("Invalid checkout destination.");
-  window.location.assign(destination.href);
+  if (!response.ok || !body)
+    return { reference: body?.reference, error: body?.error || "Couldn’t check payment. Please try again." };
+  return body;
 }
 
 export function useCertificateCheckout(active: boolean) {
-  const [params] = useSearchParams();
-  const returned = params.get("checkout") === "1";
-  const reference = params.get("reference") || params.get("trxref");
-  useEffect(() => {
-    if (active && returned && reference) {
-      // A transient failure is covered by webhook delivery and the access refresh.
-      void requestCheckout(reference).catch(() => {});
-    }
-  }, [active, returned, reference]);
-  const [enabled, setEnabled] = useState<boolean>();
-  const [error, setError] = useState("");
+  const [payment, setPayment] = useState<Payment>({});
   const [busy, setBusy] = useState(false);
+  const [check, setCheck] = useState(0);
 
   useEffect(() => {
-    if (!active || returned) return;
-    const controller = new AbortController();
-    async function check() {
+    if (!active) return;
+    let current = true;
+    let timer: number | undefined;
+    let remaining = 5;
+    async function recover() {
       try {
-        const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
-        const available = response.ok && (await response.json())?.enabled === true;
-        if (!controller.signal.aborted) setEnabled(available);
-      } catch {
-        if (!controller.signal.aborted) setEnabled(false);
+        const result = await requestCheckout(true);
+        if (!current) return;
+        setPayment(result);
+        // Re-read after closing an attempt. Older checkouts may also be open.
+        if (result.retry || (!result.ready && !result.settled && !result.error && remaining-- > 0))
+          timer = window.setTimeout(recover, result.retry ? 500 : 5000);
+      } catch (reason) {
+        if (current) setPayment(previous => ({ reference: previous.reference, error: message(reason) }));
       }
     }
-    void check();
-    // Browser Back can restore the pending button from the back/forward cache.
+    void recover();
     function restore(event: PageTransitionEvent) {
       if (event.persisted) window.location.reload();
     }
     window.addEventListener("pageshow", restore);
     return () => {
-      controller.abort();
+      current = false;
+      window.clearTimeout(timer);
       window.removeEventListener("pageshow", restore);
     };
-  }, [active, returned]);
+  }, [active, check]);
 
   async function buy() {
-    if (!active || !enabled || busy || returned) return;
+    if (!active || !payment.ready || busy) return;
     setBusy(true);
-    setError("");
     try {
-      await startCheckout();
+      const result = await requestCheckout(false);
+      if (!result.url) {
+        setPayment({ reference: result.reference, error: result.error || "Checkout is unavailable." });
+        return;
+      }
+      const destination = new URL(result.url);
+      if (destination.origin !== "https://checkout.paystack.com")
+        throw Error("Invalid checkout destination.");
+      window.location.assign(destination.href);
     } catch (reason) {
-      setError(message(reason));
+      setPayment({ error: message(reason) });
+    } finally {
       setBusy(false);
     }
   }
 
-  const status = enabled === undefined ? "Checking payment availability…"
-    : enabled ? "" : "Payments are unavailable at the moment. Try again later.";
-  return { returned, status, busy, error, buy };
+  function refresh() {
+    setPayment({});
+    setCheck(value => value + 1);
+  }
+
+  return { ...payment, busy, buy, refresh };
 }

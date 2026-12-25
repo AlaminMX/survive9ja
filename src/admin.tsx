@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Activity, ShieldCheck, UsersRound } from "lucide-react";
+import { AdminMfa } from "./admin-mfa";
+import { SupportInbox } from "./support";
 import { message, rpc } from "./api";
 
 type AccountRow = {
@@ -32,7 +34,7 @@ const metrics = [
   ["gists", "Visible gists"], ["diaries", "Visible diaries"], ["open_reports", "Open content reports"],
 ] as const;
 type Stats = Record<(typeof metrics)[number][0], number>;
-type Role = "admin" | "moderator" | null;
+type Role = "admin_mfa" | "admin" | "moderator" | null;
 const pageSize = 25;
 const stamp = new Intl.DateTimeFormat("en-NG", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos",
@@ -40,14 +42,14 @@ const stamp = new Intl.DateTimeFormat("en-NG", {
 const date = (value: string | null) => value ? stamp.format(new Date(value)) : "Never";
 
 export function AdminDashboard({ token, moderation }: { token: string; moderation: ReactNode }) {
-  const [role, setRole] = useState<Role>();
-  const [error, setError] = useState("");
-  const [tab, setTab] = useState<"accounts" | "moderation" | "history">("accounts");
+  const [access, setAccess] = useState<{ token: string; role?: Role; error?: string }>();
+  const { role, error } = access?.token === token ? access : {};
+  const [tab, setTab] = useState<"accounts" | "moderation" | "history" | "support">("accounts");
   useEffect(() => {
     let current = true;
     void rpc<Role>("admin_access").then(
-      (value) => { if (current) setRole(value); },
-      (reason) => { if (current) setError(message(reason)); },
+      (value) => { if (current) setAccess({ token, role: value }); },
+      (reason) => { if (current) setAccess({ token, error: message(reason) }); },
     );
     return () => { current = false; };
   }, [token]);
@@ -62,16 +64,19 @@ export function AdminDashboard({ token, moderation }: { token: string; moderatio
       {error && <p className="notice error" role="alert">{error}</p>}
       {role === undefined && !error && <p role="status">Checking dashboard access…</p>}
       {role === null && <p className="notice">This dashboard requires an administrator or moderator account.</p>}
+      {role === "admin_mfa" && <AdminMfa />}
       {role === "moderator" && moderation}
       {role === "admin" && (
         <>
           <nav className="tabs" aria-label="Dashboard sections">
             <button aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}><UsersRound size={16} /> Accounts</button>
             <button aria-pressed={tab === "moderation"} onClick={() => setTab("moderation")}><ShieldCheck size={16} /> Moderation</button>
+            <button aria-pressed={tab === "support"} onClick={() => setTab("support")}>Support</button>
             <button aria-pressed={tab === "history"} onClick={() => setTab("history")}><Activity size={16} /> Audit log</button>
           </nav>
           {tab === "accounts" && <Accounts token={token} />}
           {tab === "moderation" && moderation}
+          {tab === "support" && <SupportInbox />}
           {tab === "history" && <AuditLog />}
         </>
       )}
