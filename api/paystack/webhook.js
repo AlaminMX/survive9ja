@@ -1,8 +1,8 @@
 import {
   paymentConfig,
-  paystack,
+  validReference,
   readRaw,
-  supabase,
+  verifyCertificate,
   validSignature,
 } from "../../server/paystack.js";
 
@@ -34,28 +34,10 @@ export default async function handler(request, response) {
   }
   if (event?.event !== "charge.success") return response.status(200).end();
   const reference = event.data?.reference;
-  if (
-    typeof reference !== "string" ||
-    !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(reference)
-  )
-    return response.status(200).end();
+  if (!validReference(reference)) return response.status(200).end();
   try {
-    const charge = await paystack(settings, "/transaction/verify/" + reference);
-    if (
-      charge.status !== "success" ||
-      charge.reference !== reference ||
-      charge.domain !== settings.mode ||
-      charge.currency !== "NGN" ||
-      !Number.isSafeInteger(charge.amount)
-    )
-      return response.status(400).end();
-    const result = await supabase(settings).rpc("settle_credit_payment", {
-      p_reference: reference,
-      p_amount: charge.amount,
-      p_currency: charge.currency,
-    });
-    if (result.error) return response.status(503).end();
-    return response.status(result.data === true ? 200 : 400).end();
+    const settled = await verifyCertificate(settings, reference);
+    return response.status(settled ? 200 : 400).end();
   } catch {
     return response.status(503).end();
   }

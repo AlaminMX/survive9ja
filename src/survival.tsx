@@ -40,7 +40,7 @@ export function SurvivalGuide() {
       <h1>Survival Levels</h1>
       <p>
         See how Survive9ja recognises practical knowledge shared through the
-        Diaries. Badges and certificates are free. This guide explains the
+        Diaries. Survival Level badges and award certificates are free. This guide explains the
         programme and includes a practice scenario.
       </p>
 
